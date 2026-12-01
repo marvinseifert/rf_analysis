@@ -8,7 +8,7 @@ Groups by RF long axis vs own ONH-radial row: across 75-90°, along 0-15° (few 
 15-75°. Continuous: alignment = -cos(2 x angle) (+1 across, -1 along).
 Properties (fff_features_v2.csv + RF data): RF quality, elongation (1/tilt), RF centre size; contrast steps (ON / OFF
 transient and sustained rates, polarity index, transience, contrast sensitivity = response at +/-30 % divided by
-+/-100 %, preferred-polarity side); chirp (max-power frequency, threshold frequency, power ratio, max power); single
++/-100 %, preferred-polarity side); chirp v2 (follows yes/no, highest and strongest followed frequency); single
 colour flashes (preferred amplitude, preferred wavelength, colour index as rf_row_bias_by_colour.py); moving bar
 OSI / DSI (22/07, 14/05, 15/05, 14/08 where present).
 Every property is converted to its rank within the recording (0-1) so recording differences cannot create effects.
@@ -27,6 +27,9 @@ import xarray as xr
 
 from laura_scripts.Alignment_pipeline.alignment_recordings import noise_data_v2_file
 
+# 22/07/2026 was re-sorted at 10 kHz into Phase_01 (30 Nov 2026); every other recording uses Phase_00.
+PHASE = {"22_07_2026": "Phase_01"}
+
 FIG = Path("/home/laura/Box/SUSSEX/Experiments/Zebrafish/Figures/rf_analysis/Elongated receptive fields/RF_cone_row_angle_prediction")
 N_PERM = 5000
 rng = np.random.default_rng(41)
@@ -36,7 +39,7 @@ df = pd.read_csv(FIG / "rf_vs_cone_row_angle_all_recordings_cells.csv")
 df = df[(df.quality >= 10) & df.inside_displayed_stimulus.astype(bool) & ~df.near_edge.astype(bool)].copy()
 feat = []
 for rec in df.recording.unique():
-    f = Path(f"/mnt/mea_nas/Laura/zebrafish_{rec}/Phase_00/fff_analysis/fff_features_v2.csv")
+    f = Path(f"/mnt/mea_nas/Laura/zebrafish_{rec}/{PHASE.get(rec, 'Phase_00')}/fff_analysis/fff_features_v2.csv")
     if f.exists():
         x = pd.read_csv(f)
         x["recording"] = rec
@@ -54,6 +57,7 @@ for (rec, ch), g in d.groupby(["recording", "channel"]):
     ds.close()
 d["RF centre size (µm²)"] = [sizes[(r, c)] for r, c in zip(d.recording, d.cell_index)]
 d["RF quality"] = d.quality
+d["chirp_follows"] = d.chirp_follows.astype(float)  # True/False -> 1/0 so it can be ranked
 d["RF elongation"] = 1 / d.tilt
 with np.errstate(invalid="ignore", divide="ignore"):
     d["contrast sensitivity (30 % / 100 %)"] = ((d.csteps_pos_30_response_hz + d.csteps_neg_30_response_hz)
@@ -68,8 +72,8 @@ PROPS = {
     "csteps OFF transient (Hz)": "csteps_off_transient_hz", "csteps OFF sustained (Hz)": "csteps_off_sustained_hz",
     "csteps polarity index (ON +)": "csteps_polarity_index", "csteps transience": "csteps_compound_transience_index",
     "contrast sensitivity (30 % / 100 %)": "contrast sensitivity (30 % / 100 %)",
-    "chirp max-power frequency": "chirp_power_max_frequency", "chirp threshold frequency": "chirp_threshold_frequency",
-    "chirp power ratio": "chirp_power_ratio", "chirp max power": "chirp_power_max",
+    "chirp follows (yes/no)": "chirp_follows", "chirp highest followed frequency": "chirp_max_following_frequency",
+    "chirp strongest followed frequency": "chirp_strongest_following_frequency",
     "scf preferred amplitude (Hz)": "scf_preferred_amplitude_hz", "scf preferred wavelength (nm)": "scf_preferred_wavelength_nm",
     "colour index (UV/blue +, red/green -)": "colour index (UV/blue +, red/green -)",
     "moving bar OSI": "moving_bar_OSI", "moving bar DSI": "moving_bar_DSI",

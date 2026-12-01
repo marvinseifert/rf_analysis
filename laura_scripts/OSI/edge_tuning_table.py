@@ -29,6 +29,9 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+# 22/07/2026 was re-sorted at 10 kHz into Phase_01 (30 Nov 2026); every other recording uses Phase_00.
+PHASE = {"22_07_2026": "Phase_01"}
+
 parser = argparse.ArgumentParser()
 parser.add_argument("--n-shuffle", type=int, default=500)
 parser.add_argument("--bin-s", type=float, default=0.25)
@@ -80,7 +83,7 @@ def vector_stats(resp):
 
 rows = []
 for rec_name, conds in RECS.items():
-    overview = Path(f"/mnt/mea_nas/Laura/zebrafish_{rec_name}/Phase_00/overview")
+    overview = Path(f"/mnt/mea_nas/Laura/zebrafish_{rec_name}/{PHASE.get(rec_name, 'Phase_00')}/overview")
     recording = Overview.Recording.load(str(overview))
     for cname, stim_index, h5, n_rep, pol, fps in conds:
         cond = MovingBarConditionConfig(title=cname, stimulus_index=stim_index, h5_path=STIM / h5,

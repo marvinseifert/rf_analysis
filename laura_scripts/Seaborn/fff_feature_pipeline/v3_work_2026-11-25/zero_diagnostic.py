@@ -9,8 +9,11 @@ import imageio.v3 as iio
 import extract_cone_regularity as ecr
 import mark_mosaic_regions as m
 from laura_scripts.Alignment_pipeline.alignment_recordings import alignment_cache_v2_file, cone_image_file
+
+# 22/07/2026 was re-sorted at 10 kHz into Phase_01 (30 Nov 2026); every other recording uses Phase_00.
+PHASE = {"22_07_2026": "Phase_01"}
 rec = "15_05_2026"
-f = pd.read_csv(f"/mnt/mea_nas/Laura/zebrafish_{rec}/Phase_00/fff_analysis/fff_features_v2.csv")
+f = pd.read_csv(f"/mnt/mea_nas/Laura/zebrafish_{rec}/{PHASE.get(rec, 'Phase_00')}/fff_analysis/fff_features_v2.csv")
 f = f[f.cone_regularity_index.notna()].copy()
 f["marked"] = [str(x) for x in m.region_of_projected_um(rec, f.cone_rf_center_x_um, f.cone_rf_center_y_um)]
 z = f[(f.marked == "crystalline") & (f.cone_regularity_index == 0)]

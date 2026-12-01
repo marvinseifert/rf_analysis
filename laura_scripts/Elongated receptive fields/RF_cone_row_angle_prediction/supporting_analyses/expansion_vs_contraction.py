@@ -27,6 +27,9 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
+# 22/07/2026 was re-sorted at 10 kHz into Phase_01 (30 Nov 2026); every other recording uses Phase_00.
+PHASE = {"22_07_2026": "Phase_01"}
+
 parser = argparse.ArgumentParser()
 parser.add_argument("--min-dsi", type=float, default=0.15)
 args = parser.parse_args()
@@ -47,7 +50,7 @@ rf["outward_polar"] = [np.degrees(np.arctan2(x - onh[r][0], -(y - onh[r][1]))) %
 ok = rf[(rf.quality >= 10) & rf.inside_displayed_stimulus.astype(bool) & ~rf.near_edge.astype(bool)].copy()
 feat = []
 for rec in ok.recording.unique():
-    f = Path(f"/mnt/mea_nas/Laura/zebrafish_{rec}/Phase_00/fff_analysis/fff_features_v2.csv")
+    f = Path(f"/mnt/mea_nas/Laura/zebrafish_{rec}/{PHASE.get(rec, 'Phase_00')}/fff_analysis/fff_features_v2.csv")
     if f.exists():
         x = pd.read_csv(f, usecols=["cell_index", "cone_regularity_index", "cone_crop_valid_fraction"])
         x["recording"] = rec

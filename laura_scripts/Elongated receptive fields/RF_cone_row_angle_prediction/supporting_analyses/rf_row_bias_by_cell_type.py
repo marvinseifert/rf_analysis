@@ -10,7 +10,8 @@ Groupings (no saved cluster labels exist, so simple, interpretable properties):
   * contrast-step polarity (fff_features_v2.csv; 14/08, 22/07, 14/05, 15/05): csteps_polarity_index
     > 0.3 ON, < -0.3 OFF, else ON-OFF
   * transience (same 4): csteps_compound_transience_index, median split per recording
-  * chirp temporal-frequency preference (same 4): chirp_power_max_frequency, median split per recording
+  * chirp temporal frequency (same 4): chirp_max_following_frequency = highest chirp frequency the cell follows
+    (phase-locking, chirp v2 1 Dec 2026), median split per recording; cells that do not follow the chirp are left out
 Per group: % along (0-15°) / oblique (30-60°) / across (75-90°); across-vs-along score = mean -cos(2 x angle)
 (+1 all across, -1 all along), p from RF axes shuffled among the group's cells within each recording (one-sided,
 "more across than chance"). Difference between groups of a grouping: group labels shuffled within recordings
@@ -28,6 +29,9 @@ import pandas as pd
 import xarray as xr
 
 from laura_scripts.Alignment_pipeline.alignment_recordings import noise_data_v2_file
+
+# 22/07/2026 was re-sorted at 10 kHz into Phase_01 (30 Nov 2026); every other recording uses Phase_00.
+PHASE = {"22_07_2026": "Phase_01"}
 
 FIG = Path("/home/laura/Box/SUSSEX/Experiments/Zebrafish/Figures/rf_analysis/Elongated receptive fields/RF_cone_row_angle_prediction")
 N_PERM = 5000
@@ -57,10 +61,10 @@ df["rf_size_group"] = df.groupby("recording").rf_size.transform(lambda x: np.whe
 # ---- full-field features (4 recordings)
 feat = []
 for rec in df.recording.unique():
-    f = Path(f"/mnt/mea_nas/Laura/zebrafish_{rec}/Phase_00/fff_analysis/fff_features_v2.csv")
+    f = Path(f"/mnt/mea_nas/Laura/zebrafish_{rec}/{PHASE.get(rec, 'Phase_00')}/fff_analysis/fff_features_v2.csv")
     if f.exists():
         x = pd.read_csv(f, usecols=["cell_index", "csteps_polarity_index", "csteps_compound_transience_index",
-                                    "chirp_power_max_frequency"])
+                                    "chirp_max_following_frequency"])
         x["recording"] = rec
         feat.append(x)
 df = df.merge(pd.concat(feat), on=["recording", "cell_index"], how="left")
@@ -68,7 +72,7 @@ df["csteps_polarity"] = np.select([df.csteps_polarity_index > 0.3, df.csteps_pol
                                   ["ON", "OFF"], default="ON-OFF")
 df.loc[df.csteps_polarity_index.isna(), "csteps_polarity"] = np.nan
 for col, new, labels in [("csteps_compound_transience_index", "transience", ("sustained", "transient")),
-                         ("chirp_power_max_frequency", "chirp_freq", ("low freq.", "high freq."))]:
+                         ("chirp_max_following_frequency", "chirp_freq", ("low freq.", "high freq."))]:
     df[new] = df.groupby("recording")[col].transform(
         lambda x: pd.Series(np.where(x > x.median(), labels[1], labels[0]), index=x.index).where(x.notna()))
 
@@ -76,7 +80,7 @@ GROUPINGS = [("rf_polarity", "RF polarity (noise STA)", ["ON", "OFF"]),
              ("rf_size_group", "RF centre size", ["small", "large"]),
              ("csteps_polarity", "Contrast-step polarity", ["ON", "ON-OFF", "OFF"]),
              ("transience", "Contrast-step transience", ["sustained", "transient"]),
-             ("chirp_freq", "Chirp frequency preference", ["low freq.", "high freq."])]
+             ("chirp_freq", "Chirp: highest followed frequency", ["low freq.", "high freq."])]
 
 
 def score(a):

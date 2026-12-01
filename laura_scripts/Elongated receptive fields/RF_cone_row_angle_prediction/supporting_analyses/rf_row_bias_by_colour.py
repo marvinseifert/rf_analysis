@@ -28,6 +28,9 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
+# 22/07/2026 was re-sorted at 10 kHz into Phase_01 (30 Nov 2026); every other recording uses Phase_00.
+PHASE = {"22_07_2026": "Phase_01"}
+
 parser = argparse.ArgumentParser()
 parser.add_argument("--min-response-hz", type=float, default=3.0)
 args = parser.parse_args()
@@ -44,7 +47,7 @@ df = df[(df.quality >= 10) & df.inside_displayed_stimulus.astype(bool) & ~df.nea
 df["angle"] = df.rf_vs_row_difference_deg
 feat = []
 for rec in df.recording.unique():
-    f = Path(f"/mnt/mea_nas/Laura/zebrafish_{rec}/Phase_00/fff_analysis/fff_features_v2.csv")
+    f = Path(f"/mnt/mea_nas/Laura/zebrafish_{rec}/{PHASE.get(rec, 'Phase_00')}/fff_analysis/fff_features_v2.csv")
     if not f.exists():
         continue
     cols = ["cell_index"] + [f"scf_{w}nm_amplitude_hz" for w in WL] + [f"scf_{w}nm_signed_tuning_hz" for w in WL]

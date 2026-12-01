@@ -101,8 +101,16 @@ def settings_for(recording: str) -> dict:
 # keeps maps for quality >= 20; QI10 / QI0 keep them down to 10 / 0).
 NOISE_FOLDERS_IN_ORDER = ["noise_analysis_QI10", "noise_analysis_QI0", "noise_analysis"]
 
+# 22/07/2026 was re-sorted at 10 kHz into Phase_01 (30 Nov 2026); every other recording uses Phase_00.
+RECORDING_PHASES = {"22_07_2026": "Phase_01"}
 
-def noise_data_v2_file(recording: str, phase: str = "Phase_00") -> Path:
+
+def recording_phase(recording: str) -> str:
+    return RECORDING_PHASES.get(recording, "Phase_00")
+
+
+def noise_data_v2_file(recording: str, phase: str | None = None) -> Path:
+    phase = phase or recording_phase(recording)
     phase_folder = NAS_LAURA / f"zebrafish_{recording}" / phase
     for folder in NOISE_FOLDERS_IN_ORDER:
         f = phase_folder / folder / "noise_data_v2.nc"
@@ -113,6 +121,8 @@ def noise_data_v2_file(recording: str, phase: str = "Phase_00") -> Path:
 
 def alignment_cache_v2_file(recording: str) -> Path:
     caches = sorted((NAS_LAURA / f"zebrafish_{recording}").glob("*_alignment_videos/*_alignment_cache_v2.npz"))
+    # prefer the cache named after the phase in use (22/07 has a phase_00 and an identical phase_01 copy)
+    caches.sort(key=lambda c: f"_{recording_phase(recording).lower()}_" not in c.name)
     if not caches:
         raise FileNotFoundError(f"No v2 alignment cache for {recording}; run RF_alignment.py first")
     return caches[0]

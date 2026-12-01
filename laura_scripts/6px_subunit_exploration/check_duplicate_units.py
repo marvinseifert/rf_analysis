@@ -30,7 +30,7 @@ import polars as pl
 import scipy.sparse as sp
 
 from loading.noise_data import load_noise_data  # v2 RF dataset, checked
-from laura_scripts.Alignment_pipeline.alignment_recordings import NAS_LAURA, noise_data_v2_file
+from laura_scripts.Alignment_pipeline.alignment_recordings import NAS_LAURA, noise_data_v2_file, recording_phase
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--recording", default="14_08_2026")
@@ -39,7 +39,7 @@ parser.add_argument("--pairs", nargs="+", default=["150-173", "172-151", "150-17
 parser.add_argument("--sampling-rate", type=float, default=20000)
 args = parser.parse_args()
 FS = args.sampling_rate
-phase = NAS_LAURA / f"zebrafish_{args.recording}" / "Phase_00"
+phase = NAS_LAURA / f"zebrafish_{args.recording}" / recording_phase(args.recording)
 
 spikes_df = pl.read_parquet(phase / "alldata.parquet")
 with h5py.File(phase / "alldata.templates.hdf5", "r") as f:

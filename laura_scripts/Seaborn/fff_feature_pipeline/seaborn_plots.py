@@ -56,7 +56,7 @@ RECORDINGS = [
     },
     {
         "recording_id": "22_07_2026",
-        "root_path": Path(r"/mnt/mea_nas/Laura/zebrafish_22_07_2026/Phase_00"),
+        "root_path": Path(r"/mnt/mea_nas/Laura/zebrafish_22_07_2026/Phase_01"),
         "rf_channel": "32px_15Hz_20mins_shuffle_x4",
     },
     {
@@ -112,9 +112,9 @@ FFF_TRAITS = [
     # Single chromatic flash
     "scf_preferred_wavelength_nm",
     "scf_opponency_strength",
-    # Chirp
-    "chirp_power_max_frequency",
-    "chirp_threshold_frequency",
+    # Chirp (v2, 1 Dec 2026: phase-locking; empty for cells that do not follow the chirp)
+    "chirp_strongest_following_frequency",
+    "chirp_max_following_frequency",
     # Moving bar
     "moving_bar_OSI",
     "moving_bar_DSI",
@@ -346,8 +346,8 @@ plot_df = combined_df.rename(
         "scf_preferred_wavelength_nm": "Preferred wavelength (nm)",
         "scf_opponency_strength": "Colour opponency",
         # Chirp
-        "chirp_power_max_frequency": "Preferred frequency (Hz)",
-        "chirp_threshold_frequency": "Frequency threshold (Hz)",
+        "chirp_strongest_following_frequency": "Chirp strongest freq. (Hz)",
+        "chirp_max_following_frequency": "Chirp max freq. (Hz)",
         # Moving bar
         "moving_bar_OSI": "OSI",
         "moving_bar_DSI": "DSI",
@@ -365,8 +365,8 @@ plot_df = combined_df.rename(
 response_traits = [
     "ON/OFF polarity",
     "Transience",
-    # "Preferred frequency (Hz)",
-    "Frequency threshold (Hz)",
+    # "Chirp strongest freq. (Hz)",
+    "Chirp max freq. (Hz)",
     "Preferred wavelength (nm)",
     # "Colour opponency",
     "OSI",

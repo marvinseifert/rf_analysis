@@ -34,6 +34,9 @@ from laura_scripts.Alignment_pipeline import alignment_geometry as g
 from laura_scripts.Alignment_pipeline.alignment_recordings import (alignment_cache_v2_file, cone_image_file,
                                                                    noise_data_v2_file)
 
+# 22/07/2026 was re-sorted at 10 kHz into Phase_01 (30 Nov 2026); every other recording uses Phase_00.
+PHASE = {"22_07_2026": "Phase_01"}
+
 Image.MAX_IMAGE_PIXELS = None
 FIG = Path("/home/laura/Box/SUSSEX/Experiments/Zebrafish/Figures/rf_analysis/Elongated receptive fields/RF_cone_row_angle_prediction")
 rng = np.random.default_rng(61)
@@ -62,7 +65,7 @@ d["a_half"] = np.sqrt(d.area * d.elong / np.pi)
 d["b_half"] = np.sqrt(d.area / (np.pi * d.elong))
 feat = []
 for rec in d.recording.unique():
-    f = Path(f"/mnt/mea_nas/Laura/zebrafish_{rec}/Phase_00/fff_analysis/fff_features_v2.csv")
+    f = Path(f"/mnt/mea_nas/Laura/zebrafish_{rec}/{PHASE.get(rec, 'Phase_00')}/fff_analysis/fff_features_v2.csv")
     if f.exists():
         x = pd.read_csv(f, usecols=["cell_index", "cone_regularity_index", "cone_crop_valid_fraction"])
         x["recording"] = rec
@@ -218,7 +221,7 @@ for label, area in [("small (10th pct)", d.area.quantile(0.1)), ("median", d.are
 out["H5"] = h5
 spread = []
 for rec in ["14_05_2026", "14_08_2026", "15_05_2026", "22_07_2026"]:
-    f = pd.read_csv(f"/mnt/mea_nas/Laura/zebrafish_{rec}/Phase_00/fff_analysis/fff_features_v2.csv")
+    f = pd.read_csv(f"/mnt/mea_nas/Laura/zebrafish_{rec}/{PHASE.get(rec, 'Phase_00')}/fff_analysis/fff_features_v2.csv")
     wl = [660, 610, 560, 535, 500, 460, 420, 365]
     amp = f[[f"scf_{w}nm_amplitude_hz" for w in wl]].values
     amp0 = amp - np.nanmin(amp, 1, keepdims=True)

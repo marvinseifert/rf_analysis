@@ -119,8 +119,9 @@ SCF_PARAMETERS = dict(
 )
 
 
-# Leave empty to preserve defaults
-# from the existing chirp extractor.
+# Chirp v2 (1 Dec 2026): phase-locking measures (chirp_follows, chirp_max_following_frequency,
+# chirp_strongest_following_frequency); see extract_chirp_features.py.
+# Leave empty for the defaults (300 time-shifted chance repeats, 99th percentile).
 
 CHIRP_PARAMETERS = dict()
 
@@ -605,6 +606,13 @@ if __name__ == "__main__":
             stimulus_id=CHIRP_STIMULUS_ID,
             **CHIRP_PARAMETERS,
         )
+
+        # Drop ALL old chirp columns (the v1 wavelet features have different names and would
+        # otherwise be kept next to the new ones).
+        old_chirp = [c for c in fff_df.columns if c.startswith("chirp_")]
+        if old_chirp:
+            print(f"Chirp: removing {len(old_chirp)} old chirp columns")
+            fff_df = fff_df.drop(columns=old_chirp)
 
         fff_df = _replace_feature_columns(
             fff_df,

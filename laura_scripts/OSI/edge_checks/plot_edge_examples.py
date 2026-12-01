@@ -5,7 +5,7 @@ import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
 
-ROOT = "/mnt/mea_nas/Laura/zebrafish_22_07_2026/Phase_00"
+ROOT = "/mnt/mea_nas/Laura/zebrafish_22_07_2026/Phase_01"
 STIM = "/mnt/mea_nas/Laura/stimuli/stimuli_July_2026/"
 CONDS = [(7, "ON edge, 60 fps", "moving_bar_weighted_60fps_ON_800px_wide_800px_high_5px_thick_30.0px_ramp_1.0px_per_frame.h5"),
          (8, "OFF edge, 60 fps", "moving_edge_weighted_60fps_OFF_800px_wide_800px_high__5px_thick_30.0px_ramp_1.0px_per_frame.h5"),

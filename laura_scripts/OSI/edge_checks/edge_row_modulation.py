@@ -5,7 +5,7 @@ import pickle, h5py, hdf5plugin, numpy as np, pandas as pd
 from pathlib import Path
 RES = Path(__file__).resolve().parent / "results"
 rng = np.random.default_rng(0)
-ROOT = "/mnt/mea_nas/Laura/zebrafish_22_07_2026/Phase_00"; STIM = "/mnt/mea_nas/Laura/stimuli/stimuli_July_2026/"
+ROOT = "/mnt/mea_nas/Laura/zebrafish_22_07_2026/Phase_01"; STIM = "/mnt/mea_nas/Laura/stimuli/stimuli_July_2026/"
 o = pickle.load(open(ROOT + "/overview", "rb")); sd = o.stimulus_df; sp = pd.read_parquet(ROOT + "/alldata.parquet")
 BIN = 0.04
 out = []

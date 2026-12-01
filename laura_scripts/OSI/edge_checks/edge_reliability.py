@@ -4,9 +4,13 @@ chance = each repeat shifted by its own random offset. Usage: python edge_reliab
 Writes results/edge_rel_<recording>_<stimulus index>.csv"""
 import pickle, numpy as np, pandas as pd, sys
 from pathlib import Path
+
+# 22/07/2026 was re-sorted at 10 kHz into Phase_01 (30 Nov 2026); every other recording uses Phase_00.
+PHASE = {"22_07_2026": "Phase_01"}
 RES = Path(__file__).resolve().parent / 'results'
 rng=np.random.default_rng(0); BIN=0.5
-def run(rec, idx, ph='Phase_00'):
+def run(rec, idx, ph=None):
+    ph = ph or PHASE.get(rec, 'Phase_00')
     root=f'/mnt/mea_nas/Laura/zebrafish_{rec}/{ph}'
     o=pickle.load(open(root+'/overview','rb')); sd=o.stimulus_df; sp=pd.read_parquet(root+'/alldata.parquet')
     r=sd[sd.stimulus_index==idx].iloc[0]; trig=np.asarray(r.trigger_fr_relative)+r.begin_fr; fs=r.sampling_freq; R=int(r.nr_repeats)

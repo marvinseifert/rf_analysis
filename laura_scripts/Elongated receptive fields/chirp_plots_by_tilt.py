@@ -19,7 +19,7 @@ import matplotlib.pyplot as plt
 
 # %% User settings
 
-phase_path = Path(r"/mnt/mea_nas/Laura/zebrafish_22_07_2026/Phase_00")
+phase_path = Path(r"/mnt/mea_nas/Laura/zebrafish_22_07_2026/Phase_01")
 
 rf_dataset_path = phase_path / "noise_analysis" / "noise_data_v2.nc"
 spikes_path = phase_path / "alldata.parquet"

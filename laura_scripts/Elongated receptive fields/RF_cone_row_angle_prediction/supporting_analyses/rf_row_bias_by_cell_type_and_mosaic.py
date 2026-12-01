@@ -5,7 +5,8 @@ Regions as rf_row_bias_by_mosaic_regularity.py (crude): larval patch = RF centre
 outside it, cone_regularity_index above / below the recording's median = crystalline / disrupted (cells with
 cone_crop_valid_fraction > 0.8; recordings with the index: 14/05, 14/08, 15/05, 22/07).
 Groupings as rf_row_bias_by_cell_type.py: RF polarity (noise STA), RF centre size (median split per recording),
-contrast-step polarity (ON / ON-OFF / OFF), transience and chirp frequency preference (median splits per recording).
+contrast-step polarity (ON / ON-OFF / OFF), transience and chirp highest followed frequency (median splits per
+recording; chirp v2 1 Dec 2026, cells that do not follow the chirp left out).
 Per region x group: across > along score = mean -cos(2 x angle) vs the ONH-radial row (+1 all across, -1 all along),
 one-sided p from RF axes shuffled within recording; % along (0-15°) and across (75-90°); group difference p from
 group labels shuffled within recording (two-sided). The larval patch (19 cells) is too small to split.
@@ -22,6 +23,9 @@ import xarray as xr
 
 from laura_scripts.Alignment_pipeline.alignment_recordings import noise_data_v2_file
 
+# 22/07/2026 was re-sorted at 10 kHz into Phase_01 (30 Nov 2026); every other recording uses Phase_00.
+PHASE = {"22_07_2026": "Phase_01"}
+
 FIG = Path("/home/laura/Box/SUSSEX/Experiments/Zebrafish/Figures/rf_analysis/Elongated receptive fields/RF_cone_row_angle_prediction")
 LARVAL_UM, N_PERM = 200.0, 3000
 rng = np.random.default_rng(31)
@@ -30,11 +34,11 @@ df = pd.read_csv(FIG / "rf_vs_cone_row_angle_all_recordings_cells.csv")
 df = df[(df.quality >= 10) & df.inside_displayed_stimulus.astype(bool) & ~df.near_edge.astype(bool)].copy()
 feat = []
 for rec in df.recording.unique():
-    f = Path(f"/mnt/mea_nas/Laura/zebrafish_{rec}/Phase_00/fff_analysis/fff_features_v2.csv")
+    f = Path(f"/mnt/mea_nas/Laura/zebrafish_{rec}/{PHASE.get(rec, 'Phase_00')}/fff_analysis/fff_features_v2.csv")
     if f.exists():
         x = pd.read_csv(f, usecols=["cell_index", "cone_regularity_index", "cone_crop_valid_fraction",
                                     "csteps_polarity_index", "csteps_compound_transience_index",
-                                    "chirp_power_max_frequency"])
+                                    "chirp_max_following_frequency"])
         x["recording"] = rec
         feat.append(x)
 d = df.merge(pd.concat(feat), on=["recording", "cell_index"], how="left")
@@ -64,14 +68,14 @@ d["csteps_polarity"] = np.select([d.csteps_polarity_index > 0.3, d.csteps_polari
                                  default="ON-OFF")
 d.loc[d.csteps_polarity_index.isna(), "csteps_polarity"] = None
 for col, new, labels in [("csteps_compound_transience_index", "transience", ("sustained", "transient")),
-                         ("chirp_power_max_frequency", "chirp_freq", ("low freq.", "high freq."))]:
+                         ("chirp_max_following_frequency", "chirp_freq", ("low freq.", "high freq."))]:
     d[new] = d.groupby("recording")[col].transform(
         lambda x: pd.Series(np.where(x > x.median(), labels[1], labels[0]), index=x.index).where(x.notna()))
 
 GROUPINGS = [("rf_polarity", "RF polarity", ["ON", "OFF"]), ("rf_size_group", "RF size", ["small", "large"]),
              ("csteps_polarity", "Contrast-step polarity", ["ON", "ON-OFF", "OFF"]),
              ("transience", "Transience", ["sustained", "transient"]),
-             ("chirp_freq", "Chirp frequency", ["low freq.", "high freq."])]
+             ("chirp_freq", "Chirp: highest followed frequency", ["low freq.", "high freq."])]
 
 
 def diff(a, b):

@@ -28,7 +28,7 @@ import matplotlib
 # %% First, load the RF dataset
 
 path_to_data = Path(
-    r"/mnt/mea_nas/Laura/zebrafish_22_07_2026/Phase_00/noise_analysis/noise_data_v2.nc"
+    r"/mnt/mea_nas/Laura/zebrafish_22_07_2026/Phase_01/noise_analysis_QI10/noise_data_v2.nc"
 )
 
 dataset = load_noise_data(path_to_data)

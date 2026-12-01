@@ -55,7 +55,7 @@ REPO = Path(__file__).resolve().parents[4]
 FIG = Path("/home/laura/Box/SUSSEX/Experiments/Zebrafish/Figures/rf_analysis/Elongated receptive fields/RF_cone_row_angle_prediction")
 CSV = FIG / "rf_vs_cone_row_angle_all_recordings_cells.csv"
 RECS = {  # recording -> (phase folder, moving-bar stimulus index, repeats)
-    "22_07_2026": ("Phase_00", 3, 10),
+    "22_07_2026": ("Phase_01", 3, 10),  # re-sorted at 10 kHz (30 Nov 2026)
     "14_08_2026": ("Phase_00", 3, 10),
     "14_05_2026": ("Phase_00", 3, 10),
     "15_10_2026": ("Phase_00", 3, 10),  # stimulus table says 9, triggers show 10

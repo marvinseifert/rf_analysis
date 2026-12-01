@@ -2828,7 +2828,7 @@ class CellPlotSession:
 # path itself changes or when you explicitly want a fresh disk read.
 
 NOISE_DATA_PATH = Path(
-    r"/mnt/mea_nas/Laura/zebrafish_22_07_2026/Phase_00/noise_analysis/noise_data_v2.nc"
+    r"/mnt/mea_nas/Laura/zebrafish_22_07_2026/Phase_01/noise_analysis_QI10/noise_data_v2.nc"
 )
 
 # During interactive work, close an older dataset before replacing it to avoid
@@ -2849,17 +2849,17 @@ describe_loaded_dataset(dataset)
 # figure sizes or display settings without reloading the dataset.
 
 config = PlotConfig(
-    recording_name="zebrafish_22_07_2026_phase_00",
-    overview_path=Path(r"/mnt/mea_nas/Laura/zebrafish_22_07_2026/Phase_00/overview"),
+    recording_name="zebrafish_22_07_2026_phase_01",
+    overview_path=Path(r"/mnt/mea_nas/Laura/zebrafish_22_07_2026/Phase_01/overview"),
     noise_data_path=NOISE_DATA_PATH,
     cone_image_path=Path(
         r"/home/laura/Box/SUSSEX/Experiments/Zebrafish/Experiments/Imaging/20260722_dragonfly_microscope/22_07_2026_p0_cones_flipped.jpg"
     ),
     alignment_cache_path=Path(
-        r"/mnt/mea_nas/Laura/zebrafish_22_07_2026/22_07_2026_alignment_videos/zebrafish_22_07_2026_phase_00_alignment_cache_v2.npz"
+        r"/mnt/mea_nas/Laura/zebrafish_22_07_2026/22_07_2026_alignment_videos/zebrafish_22_07_2026_phase_01_alignment_cache_v2.npz"
     ),
     # v2 figures go to their own folder, so the old ones are not overwritten.
-    output_dir=Path(r"/mnt/mea_nas/Laura/zebrafish_22_07_2026/Phase_00/separate_cell_plots_v2"),
+    output_dir=Path(r"/mnt/mea_nas/Laura/zebrafish_22_07_2026/Phase_01/separate_cell_plots_v2"),
     rf=RFConfig(
         # This is the reference channel for STA, quality, tilt and ranking.
         # It does not restrict RF plotting: every channel in rf_variable is shown.
