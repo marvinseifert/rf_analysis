@@ -10,7 +10,7 @@ STIM = "/mnt/mea_nas/Laura/stimuli/stimuli_July_2026/"
 CONDS = [(7, "ON edge, 60 fps", "moving_bar_weighted_60fps_ON_800px_wide_800px_high_5px_thick_30.0px_ramp_1.0px_per_frame.h5"),
          (8, "OFF edge, 60 fps", "moving_edge_weighted_60fps_OFF_800px_wide_800px_high__5px_thick_30.0px_ramp_1.0px_per_frame.h5"),
          (6, "OFF edge, 13 fps file (played 12 fps)", "moving_edge_weighted_13fps_OFF_800px_wide_800px_high__5px_thick_30.0px_ramp_1.0px_per_frame.h5")]
-CELLS = [148, 28, 232]
+CELLS = [154, 232, 236]  # Phase_01 (10 kHz re-sort): the 3 most reliable cells in all three conditions (edge_reliability.py)
 SHORT = {"left_to_right": "L→R", "right_to_left": "R→L", "bottom_to_top": "B→T", "top_to_bottom": "T→B",
          "bottom_left_to_top_right": "BL→TR", "bottom_right_to_top_left": "BR→TL",
          "top_left_to_bottom_right": "TL→BR", "top_right_to_bottom_left": "TR→BL"}
