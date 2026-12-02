@@ -18,6 +18,7 @@ The RF analysis pipeline (shared with Marvin) and its conversion tools.
 | `convert_noise_data_v2.py` | Converts an old `noise_data.nc` into `noise_data_v2.nc` without recomputing anything. |
 | `convert_all_noise_data_v2.sh` | Runs the converter on every `noise_analysis*` folder of one recording. |
 | `relabel_pixel_size_settings.py` | Changes a recording's stimulus pixel size in its settings (e.g. 2.5 → 2.0 µm). Keeps `_orig_2.5um` backups. |
+| `pool_sta_channels.py` | (2 Dec 2026) Adds up the STAs (`kernel.npy`, spike-summed) of several noise sets of one recording into a new pooled channel folder, e.g. `32px_..._A_B_combined`; checks the sets match first (`CHECK_ONLY`). Load it in `RF_pipeline.py` with `rec_object.add_pooled_channel(folder_name, name, colour)` (new method in `organize/configs.py`). |
 | `RF_pipeline_colour_sequence.py` | RF pipeline for interleaved colour noise (LED switching every N frames): every colour becomes its own channel. Run `rf_torch/main_sta_colour_sequence.py` first for the per-colour STAs (25 Nov 2026). |
 | `RF_L_shaped.py` | One-off: RF analysis of the L-shaped noise (14/08/2026, Phase_01). |
 | `clustering_pipeline.py` | Marvin's script: clusters cells by their RF and response features. Reads v1 data. Do not edit. |
@@ -179,19 +180,27 @@ The bar directions are chosen by recording date. In some recordings the moving b
 |---|---|
 | `OS_analysis.py` | OSI/DSI for all cells of one or more recordings: tables, a tilt-vs-OSI scatter plot, and polar plots showing the RF long axis. |
 | `OS_analysis_stimulus_filtered_cells.py` | The same, with an optional list of cells to keep for each recording. |
-| `moving_edge_analysis.py` | Per-cell summary figures for 1–4 weighted moving bar/edge stimuli (H5 files). |
+| `moving_edge_analysis.py` | Per-cell summary figures for 1–4 weighted moving bar/edge stimuli (H5 files). Timing from the real triggers since 2 Dec 2026 (old version in `legacy/OSI/moving_edge_analysis_before_timing_fix_2026-12-02.py`). |
+| `moving_bar_dsi_osi.py` | (2 Dec 2026) Big moving bar: responding cells, DSI / OSI with a direction-shuffle test, histograms and example cells (polar + raster), timing from the triggers. `--rec --idx --phase`. |
+| `moving_bar_vs_rf_and_rows.py` | Preferred bar motion axis vs RF long axis and (predicted, ONH-radial) cone-row axis for one recording, with example polar plots. Run after `moving_bar_dsi_osi.py`. |
+| `moving_bar_rows_pooled.py` | The same for the 5 aligned recordings with a bar, pooled (shuffles within recording). Result 2 Dec: motion closer to the rows than chance in 4/5 recordings (pooled 41° vs 47°, p < 0.001); no consistent link to the RF axis. |
+| `edge_tuning_population.py` | Moving edges in the aligned recordings (22/07, 14/08, 07/08; 7 conditions): responding cells, DSI / OSI, motion vs rows and RF axis. Edges drive 2-19 % of cells, almost none tuned, no row link. |
+| `moving_stim_by_mosaic_region.py` | Bar and edges split crystalline / disrupted / larval patch (as `rf_row_bias_by_mosaic_regularity.py`). No difference between crystalline and disrupted. |
+
+Results of these in `OSI/results/` (not in git - see .gitignore); figures on Box `Figures/rf_analysis/OSI/`.
 | `edge_tuning_table.py` | (23/11/2026) Moving-edge OSI/DSI for every cell and condition (22/07 ON/OFF 13 and 60 fps, 14/08 ON/OFF 13 fps; 07/08 skipped: triggers do not fit whole repeats), with a direction-label shuffle test; reuses `moving_edge_analysis.py` functions. Output: Box `Figures/rf_analysis/OSI/edge_tuning_table.csv`. |
 | `edge_orientation_vs_cone_rows.py` | (23/11/2026) Significantly orientation-tuned edge cells vs their own cone row and RF axis (within-recording shuffle); only 3-10 % of cells tuned (14/08 at chance). |
 
 #### `OSI/edge_checks/`: are the moving edges responding? (27 Nov 2026)
 
-`moving_edge_analysis.py` times spikes as frame / Frame_Rate (13), but the "13 fps" files played at ~12 fps (14/08, 22/07) or 60 fps (21/07), so spikes were shifted / dropped. These checks use the real trigger times. Results in `edge_checks/results/` (not in git - copy on Box, see .gitignore).
+These checks use the real trigger times. (The 27 Nov reason given here, that "13 fps" files played at ~12 fps, was wrong: they play at 13 fps on average, frames alternating 4 / 5 projector refreshes, so the median interval misleads. Only 21/07's "13 fps" files really played at 60 fps.) Results in `edge_checks/results/` (not in git - copy on Box, see .gitignore).
 
 | Script | What it does |
 |---|---|
 | `edge_reliability.py` | Repeat-to-repeat reliability of each cell's response per stimulus vs chance (each repeat shifted separately). 22/07 edges: up to 44 reliable cells; 07/08, 12/08, 14/08 (20 px files): ~none. |
 | `plot_edge_examples.py` | Raster + PSTH per direction for example cells (22/07 cells 148, 28, 232). |
 | `edge_row_modulation.py` | Repeat-locked firing at the cone-row crossing rate (1.5-6 Hz) during slow sweeps: no evidence. |
+| `first_look_4px_bars.py` | (2 Dec 2026) First look at the Nov 2026 4px ON/OFF bars straight after sorting: responding cells per sweep and repeat-locked modulation at cone-row rates. `--rec --idx`. |
 
 ### `RF_analysis/`: general RF plotting and STA tools
 

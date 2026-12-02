@@ -128,6 +128,22 @@ class Recording_Config(Loadable_Model):
         )
         object.__setattr__(self, "nr_channels", len(self.channel_names))
 
+    def add_pooled_channel(self, folder_name: str, name: str, colour: str):
+        """
+        Add a channel made by combined_analysis/pool_sta_channels.py (several noise sets
+        added together). It has no stimulus index in the overview, so it is found by its
+        folder name: root_path / folder_name.
+        """
+        channel_path = self.root_path / folder_name
+        if not (channel_path / "noise_params.json").exists():
+            raise FileNotFoundError(f"No pooled channel at {channel_path}")
+        self.channel_names.append(name)
+        self.channel_colours.append(colour)
+        self.channel_configs[name] = Noise_Stimulus_Config(
+            stimulus_name=folder_name, root_path=channel_path
+        )
+        object.__setattr__(self, "nr_channels", len(self.channel_names))
+
     def add_colour_sequence_channels(
         self,
         stimulus_id: int,

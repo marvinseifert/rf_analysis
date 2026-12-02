@@ -1,7 +1,20 @@
 # moving_edge_analysis.py — v2 version for v2 data (2026-11-18). The original (v1) is in laura_scripts/legacy/OSI/moving_edge_analysis.py.
 #   * reads noise_data_v2.nc (RF maps in stimulus coordinates, corrected sizes/angles)
+# TIMING FIX 2 Dec 2026 (version before the fix: laura_scripts/legacy/OSI/
+# moving_edge_analysis_before_timing_fix_2026-12-02.py):
+#   The old version placed each direction at start_frame / Frame_Rate (13 or 60 from the H5) and
+#   timed spikes with polarspike's times_triggered. That is right only if the file was played at
+#   its own Frame_Rate. Checked 2 Dec: true for 22/07, 14/08, 07/08, 12/08 (old version kept every
+#   spike, error <= 1 frame), but 21/07's "13fps" files were played at 60 fps -> timing 4.6x off.
+#   ("13 fps" files play at 13.00 fps on average: the 60 Hz projector shows frames for 4 or 5
+#   refreshes alternately, so the MEDIAN interval says 12 fps but the MEAN is 13 fps.)
+#   Now: the frame rate is measured from the triggers (mean interval; Frame_Rate in the H5 is only
+#   checked), and every spike is timed from the REAL trigger of its direction's start frame, using
+#   the raw spike times (alldata.parquet next to the overview) and the recording's own sampling
+#   rate (10 kHz for 22/07). See MovingBarSession._trigger_timed_spikes.
 from __future__ import annotations
 
+import dataclasses
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Iterable, Sequence
@@ -1563,11 +1576,39 @@ class MovingBarSession:
             requested_channel=cfg.rf_reference_channel,
         )
 
+        # TIMING FIX: real triggers (absolute samples) and real frame rate per condition.
         self.timings: dict[str, StimulusTiming] = {}
+        self.triggers: dict[int, np.ndarray] = {}
+        self.sampling_freq: dict[int, float] = {}
         for condition in cfg.conditions:
             timing = load_stimulus_timing(condition.h5_path, cfg.overview_path)
-            validate_condition_against_timing(condition, timing)
-            self.timings[condition.title] = timing
+            validate_condition_against_timing(condition, timing)  # checks the H5 itself
+            row = self.recording.stimulus_df.query(
+                f"stimulus_index == {int(condition.stimulus_index)}"
+            ).iloc[0]
+            trig = np.asarray(row["trigger_fr_relative"], dtype=np.int64) + int(row["begin_fr"])
+            fs = float(row["sampling_freq"])
+            needed = condition.expected_repeats * timing.total_frames + 1
+            if len(trig) < needed:  # short last repeat: add triggers at the median interval
+                step = int(np.median(np.diff(trig)))
+                trig = np.concatenate([trig, trig[-1] + step * np.arange(1, needed - len(trig) + 1)])
+            # MEAN interval (frames alternate 4/5 projector refreshes; the median would say 12 fps)
+            real_fps = (needed - 1) * fs / float(trig[needed - 1] - trig[0])
+            print(
+                f"  {condition.title}: H5 Frame_Rate {timing.frame_rate_hz:g} fps, "
+                f"played at {real_fps:.2f} fps (from triggers, {fs:.0f} Hz sampling)"
+            )
+            self.triggers[int(condition.stimulus_index)] = trig[:needed]
+            self.sampling_freq[int(condition.stimulus_index)] = fs
+            self.timings[condition.title] = dataclasses.replace(timing, frame_rate_hz=real_fps)
+        self._conditions_by_index = {int(c.stimulus_index): c for c in cfg.conditions}
+        lo = min(t[0] for t in self.triggers.values())
+        hi = max(t[-1] for t in self.triggers.values())
+        self.spike_times = pd.read_parquet(
+            Path(cfg.overview_path).parent / "alldata.parquet",
+            columns=["cell_index", "times"],
+            filters=[("times", ">=", int(lo)), ("times", "<", int(hi))],
+        )
 
         self.available_cells = select_cells(
             dataset=self.dataset,
@@ -1601,15 +1642,42 @@ class MovingBarSession:
         key = (int(cell_id), int(stimulus_index))
 
         if key not in self._spike_cache:
-            condition = {
-                "stimulus_index": [int(stimulus_index)],
-                "cell_index": [int(cell_id)],
-            }
-            self._spike_cache[key] = _to_pandas(
-                self.recording.get_spikes_triggered([condition])
-            )
+            self._spike_cache[key] = self._trigger_timed_spikes(int(cell_id), int(stimulus_index))
 
         return self._spike_cache[key]
+
+    def _trigger_timed_spikes(self, cell_id: int, stimulus_index: int) -> pd.DataFrame:
+        """TIMING FIX: the same columns polarspike gave (trigger = frame in the repeat,
+        repeat, times_triggered in s), but times_triggered is built from the REAL trigger of
+        the spike's direction start: start_frame / real_fps + (t - trigger[start]) / fs.
+        split_moving_bar_spikes subtracts start_frame / real_fps again, so the time in the
+        direction is exactly (t - trigger[start]) / fs."""
+        condition = self._conditions_by_index[stimulus_index]
+        timing = self.timings[condition.title]
+        trig = self.triggers[stimulus_index]
+        fs = self.sampling_freq[stimulus_index]
+        n_per = timing.total_frames
+
+        t = self.spike_times.loc[self.spike_times.cell_index == cell_id, "times"].to_numpy()
+        t = t[(t >= trig[0]) & (t < trig[-1])]
+        idx = np.searchsorted(trig, t, side="right") - 1
+        repeat = idx // n_per
+        frame = idx % n_per
+
+        times_triggered = (t - trig[repeat * n_per]) / fs  # frames outside any direction
+        for start, end in zip(timing.direction_start_frames, timing.direction_end_frames):
+            inside = (frame >= start) & (frame < end)
+            times_triggered[inside] = (
+                start / timing.frame_rate_hz
+                + (t[inside] - trig[repeat[inside] * n_per + start]) / fs
+            )
+        return pd.DataFrame(
+            {
+                condition.trigger_col: frame,
+                condition.repeat_col: repeat,
+                condition.time_col: times_triggered,
+            }
+        )
 
     def analyse_cell(
         self,
