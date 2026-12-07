@@ -6,7 +6,7 @@ Per block: scf ON / OFF per LED and per wavelength group (long 660/610, medium 5
 ON/OFF index (ON - OFF)/(ON + OFF) for scf (oi_<b>) and csteps (cs_oi_<b>), response-weighted mean wavelength
 (on_/off_centroid_<b>), long-vs-short balance, response type (ON, OFF, ON-OFF, opponent, weak; per wavelength group,
 repeat-level test: > 2 sem and > 2 Hz, 1.5x rule), chirp polarity (chf_<b>: cos(firing phase - 135 deg) in the first 4 s of the sine,
-cells locked to the sine with Rayleigh p < 0.01; + = fires in the bright half = ON).
+cells locked to the sine with Rayleigh p < 0.01; + = fires in the bright half = ON) and mean chirp PSTH (chirp_psth_<b>).
 Categories: Ward clustering of max-normalised trajectories (blocks 0-2) of scf ON/OFF x long/medium/short + csteps
 ON/OFF, cut at 6 groups, named A-F by their mean profile (names checked by eye on 7 Dec 2026).
 
@@ -63,16 +63,19 @@ def response_type(reps):
 
 
 def chirp_polarity(cells):
-    """cos(phase - 135 deg) of firing in the first 4 s of the chirp sine (1 -> ~1.6 Hz); NaN if not locked."""
+    """cos(phase - 135 deg) of firing in the first 4 s of the chirp sine (1 -> ~1.6 Hz); NaN if not locked.
+    Also returns each cell's mean chirp PSTH per block (Hz, 100 ms bins, 0-33 s from the chirp trigger)."""
     st = Overview.Recording.load(ROOT / "overview").stimulus_df
     k = np.log(30) / 30
-    out = {}
+    out, psth = {}, {}
+    edges = np.arange(0, 33.05, 0.1)
     for b, s in enumerate(CHIRP):
         r = st.query(f"stimulus_index=={s}").iloc[0]
         starts = (r.begin_fr + np.asarray(r.trigger_fr_relative))[::2][:3]        # trigger 0 = 3 s grey, sine at +3.01 s
         sp = pq.read_table(ROOT / "alldata.parquet", filters=[("cell_index", "in", list(cells)), ("times", ">=", int(starts[0])),
                                                                ("times", "<", int(starts[-1] + 34 * FS))]).to_pandas()
         for c, g in sp.groupby("cell_index"):
+            psth[(c, b)] = np.mean([np.histogram((g.times.values - t0) / FS, edges)[0] for t0 in starts], 0) / 0.1
             z = []
             for t0 in starts:
                 tau = (g.times.values - t0) / FS - 3.01
@@ -83,7 +86,7 @@ def chirp_polarity(cells):
             v = np.mean(z)
             if np.exp(-len(z) * abs(v) ** 2) < 0.01:                                # Rayleigh test
                 out[(c, b)] = np.cos(np.angle(v) - np.radians(135))
-    return out
+    return out, psth
 
 
 def main():
@@ -133,9 +136,10 @@ def main():
         print("WARNING: cluster sizes changed", sizes, "- check the category names against the profiles")
     D["cat"] = [NAMES[k] for k in cl]
     # chirp polarity
-    ch = chirp_polarity(D.index)
+    ch, chp = chirp_polarity(D.index)
     for b in range(4):
         D[f"chf_{b}"] = [ch.get((c, b), np.nan) for c in D.index]
+        D[f"chirp_psth_{b}"] = [chp.get((c, b)) for c in D.index]
     D.to_pickle(CACHE / "categories.pkl")
     print(D.cat.value_counts())
 
