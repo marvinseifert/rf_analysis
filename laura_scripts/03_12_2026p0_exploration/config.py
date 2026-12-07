@@ -22,7 +22,7 @@ NAS_LAURA = Path("/mnt/mea_nas/Laura")
 STIMULI = NAS_LAURA / "stimuli/stimuli_Nov_2026"
 HERE = Path(__file__).resolve().parent
 RESULTS = HERE / "results"
-BOX_RESULTS = Path("/home/laura/Box/SUSSEX/Experiments/Zebrafish/Figures/rf_analysis/laura_scripts/03_12_2026p0_exploration")
+BOX_RESULTS = Path("/home/laura/Box/SUSSEX/Experiments/Zebrafish/Figures/rf_analysis/03_12_2026p0_exploration")
 FS = 20000
 
 # stimulus indices of the repeated full-field blocks (0, 92, 230, 406 min)
