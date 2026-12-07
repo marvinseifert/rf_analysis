@@ -53,9 +53,8 @@ def clean(ax, left=True):
 
 
 def save(fig, name, sub):
-    """Save a figure as PNG + PDF in results/<sub>/ (gitignored) and in the same subfolder of the Box Figures copy."""
+    """Save a figure as PNG in results/<sub>/ (gitignored) and in the same subfolder of the Box Figures copy."""
     for d in (RESULTS / sub, BOX_RESULTS / sub):
         d.mkdir(parents=True, exist_ok=True)
         fig.savefig(d / f"{name}.png", dpi=110)
-        fig.savefig(d / f"{name}.pdf")
     print("saved", name)
