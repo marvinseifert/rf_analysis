@@ -14,6 +14,7 @@ electrode_image         door-view (flipped) electrode image, same pixel grid as 
 alignment_folder        folder holding the projection photo and the v2 alignment cache
 video                   projection video (makes visual_stim_on_MEA.png if that is missing)
 video_crop              (y1, y2, x1, x2) around the lit stimulus in the video
+video_rotation          optional, degrees anticlockwise applied to Image 3 (default 0)
 displayed_size          (width, height) of the displayed stimulus in the door view,
                         stimulus px. Projector setting; check with the red box in CELL 1.
 channel_to_plot         RF channel shown in CELL 3
@@ -75,6 +76,36 @@ RECORDINGS = {
         # in the door view (stimulus file 1024 x 800).
         displayed_size=(800, 1000),
         channel_to_plot="32px_15Hz_20mins_shuffle_x4",  # stimulus index 11
+        stimulus_edge_to_click="left",
+    ),
+    # 03/12/2026: the projection moved between the 32px white noise and the 4px 660 nm noise,
+    # so there are two alignments, each with its own video, RF data and cache (in its own folder).
+    # START (08:38 video, full-field white, electrodes visible) -> 32px white A+B+C pooled RFs.
+    "03_12_2026_start": dict(
+        phase="Phase_00",
+        noise_folder=NAS_LAURA / "zebrafish_03_12_2026/Phase_00/noise_analysis_32px_white_QI10",
+        cone_image=BOX_IMAGING / "20261203_dragonfly_microscope/03_12_2026_p0_cones_flipped.jpg",
+        electrode_image=BOX_IMAGING / "20261203_dragonfly_microscope/03_12_2026_p0_electrodes_flipped.jpg",
+        alignment_folder=NAS_LAURA / "zebrafish_03_12_2026/alignment_videos_start",
+        video="WIN_20261203_08_38_29_Pro.mp4",   # 08:41 video shows noise; 08:38 is the white frame
+        video_crop=(279, 579, 327, 591),         # lit stimulus y 319-539, x 367-551 (+40 px)
+        video_rotation=5.34,                     # deg anticlockwise: stimulus edge vertical (7 Dec 2026)
+        displayed_size=(800, 1000),              # stimulus file 1000 x 800; check the red box
+        channel_to_plot="32px_15Hz_20mins_shuffle_x4_A_B_C_combined",
+        stimulus_edge_to_click="left",
+    ),
+    # END (17:38 video) -> 4px 660 nm A+B+C pooled RFs.
+    "03_12_2026_end": dict(
+        phase="Phase_00",
+        noise_folder=NAS_LAURA / "zebrafish_03_12_2026/Phase_00/noise_analysis_4px_660nm_QI10",
+        cone_image=BOX_IMAGING / "20261203_dragonfly_microscope/03_12_2026_p0_cones_flipped.jpg",
+        electrode_image=BOX_IMAGING / "20261203_dragonfly_microscope/03_12_2026_p0_electrodes_flipped.jpg",
+        alignment_folder=NAS_LAURA / "zebrafish_03_12_2026/alignment_videos_end",
+        video="WIN_20261203_17_38_26_Pro.mp4",
+        video_crop=(267, 571, 401, 668),         # lit stimulus y 307-531, x 441-628 (+40 px)
+        video_rotation=5.18,                     # deg anticlockwise: stimulus edge vertical (7 Dec 2026)
+        displayed_size=(800, 1000),
+        channel_to_plot="4px_15Hz_20mins_shuffle_x4_660nm_A_B_C_combined",
         stimulus_edge_to_click="left",
     ),
 }

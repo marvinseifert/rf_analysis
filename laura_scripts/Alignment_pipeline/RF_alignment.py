@@ -29,7 +29,10 @@ import xarray as xr
 from loading.noise_data import load_noise_data  # v2 RF dataset, checked
 import matplotlib
 
-matplotlib.use("Qt5Agg")
+# TkAgg, not Qt5Agg (7 Dec 2026): opencv-python points Qt at its own plugins once cv2 is
+# imported, and the Qt5Agg window then aborts the console ("xcb" plugin, exit 134).
+# TkAgg supports the ginput clicks the same way.
+matplotlib.use("TkAgg")
 import matplotlib.pyplot as plt
 
 from matplotlib.transforms import Affine2D
@@ -51,7 +54,7 @@ from laura_scripts.Alignment_pipeline.alignment_geometry import (
 # RECORDING — v2: choose the recording here; its paths and settings are in
 # alignment_recordings.py (add an entry there for a new recording).
 # ------------------------------------------------------------
-recording = "07_05_2026"
+recording = "03_12_2026_start"
 
 from laura_scripts.Alignment_pipeline.alignment_recordings import settings_for
 
@@ -68,7 +71,7 @@ create_visual_stim_image_from_video = not image_3_visual_stim_path.exists()
 video_path = _rec["video_path"]
 video_crop_values = _rec["video_crop"]  # y1, y2, x1, x2
 video_scale_factor = 2
-video_rotation_angle = 0  # positive = anticlockwise
+video_rotation_angle = _rec.get("video_rotation", 0)  # positive = anticlockwise (per recording)
 video_start_prop = 0.0
 video_end_prop = 1.0
 
@@ -78,7 +81,7 @@ show_displayed_size_check = True
 
 # Click options
 redo_electrode_alignment = False
-redo_stimulus_clicks = False
+redo_stimulus_clicks = True
 
 # Choose which vertical edge of the projected visual stimulus to click:
 #   "left"  = click top-left, then bottom-left

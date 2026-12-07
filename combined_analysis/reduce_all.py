@@ -22,6 +22,7 @@ from __future__ import annotations
 
 from itertools import product
 
+import json
 import einops
 import numpy as np
 import xarray as xr
@@ -449,12 +450,24 @@ def sta_2d_cov_collapse(
 
             # Now that the data are loaded, we can calculate RMS and covariance map
             # 8. Calculate RMS
-            stimulus_id = int(
-                Path(channel_data["sta_path"].item()).parts[-3].split("_")[-1]
+            # Pooled channels (combined_analysis/pool_sta_channels.py, 6 Dec 2026): the kernel is
+            # the sum over several noise sets, so use the summed spike count of those sets
+            # (listed in pooling_info.json). Normal channels: index from the folder name.
+            pooling_info = (
+                recording_config.channel_configs[channel].root_path / "pooling_info.json"
             )
+            if pooling_info.exists():
+                stimulus_ids = [
+                    int(s["noise_stim_index"])
+                    for s in json.loads(pooling_info.read_text())["sets"]
+                ]
+            else:
+                stimulus_ids = [
+                    int(Path(channel_data["sta_path"].item()).parts[-3].split("_")[-1])
+                ]
             nr_of_spikes = recording_config.overview.spikes_df.query(
-                f"stimulus_index=={stimulus_id}&cell_index=={cell_idx}"
-            )["nr_of_spikes"].values[0]
+                f"stimulus_index in {stimulus_ids} & cell_index=={cell_idx}"
+            )["nr_of_spikes"].sum()
             sta_per_spike_raw, rms = calculate_rms(subset, nr_of_spikes)
             # Interpolate covariance map if needed, will return same data if no interpolation needed
             rms_store.loc[cell_idx, channel] = interpolate_2d_results(
