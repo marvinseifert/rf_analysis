@@ -72,8 +72,22 @@ RECORDINGS = {
             ("QI > 20 in 500 nm and 420 nm", {"500": 20, "420": 20}),
         ],
     ),
+    # 03/12/2026 colour noise set A (stim 12; 610, 500, 420, 365 nm), run 7 Dec 2026 by
+    # laura_scripts/recording_03_12_2026/rf_pipeline_colour_03_12.py. covariance_only: the per-colour STAs
+    # were made from that colour's spikes only (spike_counts.npy) but reduce_all.py normalised with all
+    # spikes of stim 12, so rms is unusable (RGB-RMS row dropped) and sta_single_pixel is rescaled here.
+    "03_12_2026": dict(
+        root=Path("/mnt/mea_nas/Laura/zebrafish_03_12_2026/Phase_00"),
+        analysis="noise_analysis_colour_setA_QI10",
+        moving_bar_index=3,
+        covariance_only=True,
+        groups=[
+            ("QI > 10 in all channels", {"all": 10}),
+            ("QI > 20 in 500 nm and 420 nm", {"500": 20, "420": 20}),
+        ],
+    ),
 }
-CH_COLOURS = {"white": "black", "610": "red", "500": "green", "420": "blue"}
+CH_COLOURS = {"white": "black", "610": "red", "500": "green", "420": "blue", "365": "purple"}
 RGB = ["610", "500", "420"]
 SCF_COLOURS = ("#fd1717", "#000000", "#fe7c7c", "#000000", "#fafe7c", "#000000", "#dffc7e", "#000000",
                "#8afe7c", "#000000", "#7cfcfe", "#000000", "#7c86fe", "#000000", "#fe7cfe", "#000000")
@@ -176,6 +190,17 @@ for ch in channels:
 
 recording = Overview.Recording.load(R["root"] / "overview")
 stim_df = recording.dataframes["stimulus_df"]
+
+if R.get("covariance_only"):
+    # stored sta_single_pixel = kernel / (all spikes of the stimulus); rescale to kernel / (this colour's spikes)
+    sp_all = recording.dataframes["spikes_df"].query(f"stimulus_index == {stim_index}").set_index("cell_index")["nr_of_spikes"]
+    sta = ds["sta_single_pixel"].load()
+    for ch in channels:
+        f = np.array([sp_all.get(c, np.nan) / spike_counts[ch].get(c, np.nan) if spike_counts[ch].get(c, 0) else np.nan
+                      for c in ds.cell_index.values])
+        sta.loc[dict(channel=ch)] = sta.sel(channel=ch) * f[:, None]
+    ds["sta_single_pixel"] = sta
+    print("covariance_only: sta_single_pixel rescaled with spike_counts.npy; RGB-RMS row dropped (rms not valid)")
 
 # moving-bar DSI / OSI (cached)
 mb_cache = args.out / f"moving_bar_features_{args.recording}.csv"
@@ -365,7 +390,7 @@ def style(ax, small=True):
 
 def plot_page(cells, title, fname):
     n_ch = len(channels)
-    rows = [("map", lab) for lab in labs] + [("overlay", None), ("rgb_rms", None), ("rgb_cm", None),
+    rows = [("map", lab) for lab in labs] + [("overlay", None)] + ([] if R.get("covariance_only") else [("rgb_rms", None)]) + [("rgb_cm", None),
                                              ("kernels", None)]
     if args.sta_frames:
         rows += [("sta", lab) for lab in labs]
