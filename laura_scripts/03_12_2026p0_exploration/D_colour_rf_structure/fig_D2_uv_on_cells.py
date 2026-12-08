@@ -2,14 +2,14 @@
 Figure D2 - cells with UV ON input beside an OFF RF centre, and how that explains ON responses to full-field light.
 
 One row per example cell:
-  white-noise map (20-90 min), 500 nm map and 365 nm map (colour noise set A, 133-158 min) at each map's own peak;
+  white-noise map (20-90 min), 500 nm map and 365 nm map (colour noise sets A-D pooled, 133-230 min) at each map's own peak;
   + = OFF centre, x = strongest 365 nm ON spot within 250 um;
   STA time course in the OFF centre (60 um disk) and at the UV ON spot, 500 vs 365 nm (z vs the pre-spike part);
   scf responses at 0 / 92 / 230 min (one scale per cell; LED shading 660 -> 365 nm);
   scf ON and OFF tuning at 92 and 230 min (the blocks either side of the colour noise).
 Bottom: scf ON responses to 420 + 365 nm in cells with UV ON only in the ring around the 500 nm OFF centre vs the
 other cells with a 500 nm OFF RF (same test as Figure D c).
-NOTE (7 Dec 2026): colour noise set A only (sets C/D still processing).
+8 Dec 2026: colour noise sets A-D pooled (set A only on 7 Dec).
 Reads CACHE: uv_ring.pkl (build_03), fff_features.pkl, fff_consistency.pkl (build_01) + STA kernels.
 """
 import sys
@@ -145,7 +145,7 @@ def main():
                     + lab + " (one-sided: UV-ring cells larger)", fontsize=9.5)
     fig.suptitle("Figure D2  03/12/2026: UV ON input beside the OFF centre explains ON responses to full-field light. "
                  "The noise RF centre is OFF (mid wavelengths), a 365 nm ON region (x) lies beside it, and full-field UV / violet "
-                 "flashes drive that ON region (colour noise set A only)", fontsize=11.5, x=.01, ha="left", y=.995)
+                 "flashes drive that ON region (colour noise sets A-D pooled)", fontsize=11.5, x=.01, ha="left", y=.995)
     fig.subplots_adjust(left=.04, right=.99, top=.95, bottom=.04)
     save(fig, "fig_D2_uv_on_cells", SUB)
 

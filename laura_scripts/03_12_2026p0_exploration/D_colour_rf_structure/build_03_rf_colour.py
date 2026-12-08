@@ -3,8 +3,7 @@ RF polarity and colour structure from the STA kernels (32px white A+B+C pooled, 
 133-158 min, LEDs 610/500/420/365). Kernels = sum of the binary stimulus (1 = white) over each cell's spikes, so
 "darker before the spike" = OFF.
 
-NOTE (7 Dec 2026): colour noise sets C and D were still being processed; this uses set A only. Re-run once all
-colour sets are pooled (change COLOUR_A in config.py to the pooled folders).
+8 Dec 2026: now uses colour sets A-D pooled per LED (config.COLOUR_A / COLOUR_NC). Set A only results: _scratch_7dec cache.
 
 Outputs in CACHE:
   rf_white.pkl        per cell (white QI > 10): QI, sign of the strongest lobe at the RF centre pixel, time course
@@ -23,7 +22,9 @@ import pandas as pd
 import xarray as xr
 from scipy.ndimage import gaussian_filter
 
-from config import CACHE, COLOUR_A, ROOT, WHITE_32PX
+import re
+
+from config import CACHE, COLOUR_A, COLOUR_NC, ROOT, WHITE_32PX
 
 W = np.arange(55, 76)                 # kernel bins 55..75 = -250..-50 ms (bin 80 = spike, 10 ms bins)
 GOOD_PEAK = (55, 79)                  # a real RF peaks 250-10 ms before the spike
@@ -45,8 +46,8 @@ def peak_sign(kz):
 
 def main():
     qw = xr.open_dataset(ROOT / "noise_analysis_32px_white_QI10/noise_data_v2.nc").quality.isel(channel=0).to_series()
-    qc = xr.open_dataset(ROOT / "noise_analysis_colour_setA_QI10/noise_data_v2.nc").quality.to_pandas()
-    qc.columns = [str(c).split("_")[-1] for c in qc.columns]
+    qc = xr.open_dataset(ROOT / COLOUR_NC).quality.to_pandas()
+    qc.columns = [re.search(r"led_(\d+)", str(c)).group(1) for c in qc.columns]
 
     rows = []
     for c in qw.index[qw > 10]:

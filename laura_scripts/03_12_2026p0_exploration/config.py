@@ -36,7 +36,11 @@ WL_COLOUR = ["darkred", "red", "yellowgreen", "green", "darkcyan", "blue", "indi
 GROUPS = {"long": [660, 610], "medium": [560, 535, 500], "short": [460, 420, 365]}
 CON = [100, -100, 90, -90, 80, -80, 70, -70, 60, -60, 50, -50, 40, -40, 30, -30, 20, -20, 10, -10]  # csteps contrasts
 WHITE_32PX = "32px_15Hz_20mins_shuffle_x4_A_B_C_combined"
-COLOUR_A = {l: f"A_32px_15Hz_20mins_shuffle_x4_colour_led_{l}_idx_12" for l in ["610", "500", "420", "365"]}
+# colour noise sets A-D pooled per LED (overnight 7-8 Dec 2026), 133-230 min. Set A only (7 Dec numbers):
+#   COLOUR_A = {l: f"A_32px_15Hz_20mins_shuffle_x4_colour_led_{l}_idx_12" ...}, COLOUR_NC = "noise_analysis_colour_setA_QI10"
+COLOUR_A = {l: f"32px_15Hz_20mins_shuffle_x4_colour_led_{l}_A_B_C_D_combined" for l in ["610", "500", "420", "365"]}
+COLOUR_NC = "noise_analysis_colour_ABCD_QI10/noise_data_v2.nc"
+COLOUR_LABEL = "colour noise sets A-D pooled, 133-230 min"
 EMPTY_HEADSTAGE_MIN = [(257.08, 259.0), (403.25, 405.75)]   # chip out of the headstage (re-seated) -> unit identity breaks
 
 # style: blue/green, no pink; ON = amber, OFF = blue

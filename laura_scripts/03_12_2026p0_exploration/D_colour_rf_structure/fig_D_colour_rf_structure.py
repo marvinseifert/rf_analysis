@@ -1,5 +1,5 @@
 """
-Figure D - RF polarity and colour structure (32px white noise 20-90 min; colour noise set A 133-158 min).
+Figure D - RF polarity and colour structure (32px white noise 20-90 min; colour noise sets A-D pooled 133-230 min).
 
 a  STA polarity: white noise RFs are OFF in almost every cell; the colour noise has ON RFs (mostly 610 / 365 nm)
 b  RF centre position: white vs each colour (same cells, centres from the RF pipeline)
@@ -9,7 +9,7 @@ d  Cell 166: OFF centre (+) and a UV/violet ON patch (x) ~250 um away, white / 5
 e  Cell 166: STA in the centre and in the ON patch per stimulus
 f  Cell 38, white moving bar (10 min): ON as the bar enters the surround, OFF as it leaves the centre
 
-NOTE (7 Dec 2026): colour noise sets C and D were still being processed; colour results use set A only.
+8 Dec 2026: colour results use sets A-D pooled (set A only on 7 Dec).
 Reads CACHE: rf_white.pkl, rf_colour_sign.pkl, uv_ring.pkl (build_03) + STA kernels of cell 166 and the bar file.
 """
 import sys
@@ -30,7 +30,7 @@ from polarspike import Overview
 from scipy.ndimage import gaussian_filter
 from scipy.stats import fisher_exact, wilcoxon
 
-from config import (CACHE, COLOUR_A, FS, GREY, GRID, INK, OFF_C, ON_C, ONOFF_C, ROOT, STIMULI, WHITE_32PX, clean, save)
+from config import (CACHE, COLOUR_A, COLOUR_NC, FS, GREY, GRID, INK, OFF_C, ON_C, ONOFF_C, ROOT, STIMULI, WHITE_32PX, clean, save)
 
 SUB = "D_colour_rf_structure"
 LEDS = ["610", "500", "420", "365"]
@@ -69,13 +69,13 @@ def main():
     a.bar(range(5), fr_on, .7, bottom=1 - fr_on, color=ON_C, label="ON RF")
     for i in range(5):
         a.text(i, 1.02, f"{on[i]} ON / {off[i]} OFF", ha="center", fontsize=8)
-    a.set_xticks(range(5)); a.set_xticklabels(["32px white\n(20-90 min)"] + [f"{l} nm\n(133-158 min)" for l in LEDS])
+    a.set_xticks(range(5)); a.set_xticklabels(["32px white\n(20-90 min)"] + [f"{l} nm\n(133-230 min)" for l in LEDS])
     a.set_ylim(0, 1.1); a.set_ylabel("fraction of RFs (QI > 10)"); clean(a)
     a.set_title("a  STA polarity (blue = OFF, amber = ON): white-noise RFs are all OFF;\nthe colour noise has ON RFs, most often at 365 nm (UV)")
 
     # b centre positions
     w = xr.open_dataset(ROOT / "noise_analysis_32px_white_QI10/noise_data_v2.nc")
-    cds = xr.open_dataset(ROOT / "noise_analysis_colour_setA_QI10/noise_data_v2.nc")
+    cds = xr.open_dataset(ROOT / COLOUR_NC)
     shift = np.array([(w.x.size - cds.x.size) / 2, (w.y.size - cds.y.size) / 2])      # the two canvases are padded differently
     pw = w.positions.isel(channel=0).values.astype(float) - shift
     qw = w.quality.isel(channel=0).values
@@ -118,8 +118,9 @@ def main():
     a.axhline(.05, color=GREY, ls=":", lw=1)
     a.set_xticks(range(5)); a.set_xticklabels(["white"] + [f"{l} nm" for l in LEDS]); a.set_ylim(0, 1.3)
     a.set_ylabel(f"fraction of {n} cells with a 500 nm OFF RF"); a.legend(frameon=False, fontsize=8, loc="upper center", ncol=2); clean(a)
-    a.set_title(f"c  ON input beside the OFF centre is UV-driven\nring-only ON: 365 nm {k365}/{n} vs 500 nm {k500}/{n} (p = {p:.2g});"
-                "\ndotted = chance; about 5 of the 365 nm cells convincing by eye")
+    k610 = int(round(R.loc["610", "ring_only"] * n)); k420 = int(round(R.loc["420", "ring_only"] * n))
+    a.set_title(f"c  ON input only in the ring around the 500 nm OFF centre\nring-only ON: 365 nm {k365}/{n}, 420 nm {k420}/{n}, 610 nm {k610}/{n}"
+                f" vs 500 nm {k500}/{n} (365 vs 500 p = {p:.2g}); dotted = chance")
 
     # d, e cell 166
     c, (y, x) = 166, (350, 27)
@@ -188,7 +189,7 @@ def main():
                 "centre (ON surround) and one after it leaves (OFF centre); grey = bar over the centre", fontsize=9)
 
     fig.suptitle("Figure D  03/12/2026: RF polarity and colour structure. Mid-wavelength OFF centres with short-wavelength ON input beside them "
-                 "(colour noise set A only; sets C/D still processing)", fontsize=12, x=.01, ha="left")
+                 "(colour noise sets A-D pooled)", fontsize=12, x=.01, ha="left")
     fig.subplots_adjust(left=.05, right=.99, top=.89, bottom=.07)
     save(fig, "fig_D_colour_rf_structure", SUB)
 

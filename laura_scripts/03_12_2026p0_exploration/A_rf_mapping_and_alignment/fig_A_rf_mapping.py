@@ -28,7 +28,7 @@ from PIL import Image
 from polarspike import Overview
 from scipy.ndimage import gaussian_filter
 
-from config import BLOCK_MIN, CACHE, EMPTY_HEADSTAGE_MIN, FS, GREY, INK, OFF_C, ROOT, WHITE_32PX, clean, save
+from config import BLOCK_MIN, CACHE, COLOUR_NC, EMPTY_HEADSTAGE_MIN, FS, GREY, INK, OFF_C, ROOT, WHITE_32PX, clean, save
 from laura_scripts.Alignment_pipeline import alignment_geometry as geom
 from laura_scripts.Alignment_pipeline.alignment_recordings import settings_for
 from loading.noise_data import load_noise_data
@@ -209,8 +209,8 @@ def main():
 
     # e counts
     a = fig.add_subplot(gs[1, 3])
-    qc = xr.open_dataset(ROOT / "noise_analysis_colour_setA_QI10/noise_data_v2.nc").quality.to_pandas()
-    names = ["32px white\n(A+B+C)", "colour A\n610 nm", "colour A\n500 nm", "colour A\n420 nm", "colour A\n365 nm", "4px 660 nm\n(real RFs)"]
+    qc = xr.open_dataset(ROOT / COLOUR_NC).quality.to_pandas()
+    names = ["32px white\n(A+B+C)", "colour A-D\n610 nm", "colour A-D\n500 nm", "colour A-D\n420 nm", "colour A-D\n365 nm", "4px 660 nm\n(real RFs)"]
     vals = [len(keep)] + [int((qc[c] > 10).sum()) for c in qc.columns] + [2]
     cols = ["#555555", "red", "darkcyan", "indigo", "#5b2c83", "#b03a2e"]
     a.barh(range(len(vals))[::-1], vals, color=cols, height=.7)

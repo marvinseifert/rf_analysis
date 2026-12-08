@@ -1,7 +1,7 @@
 """
 Figure D3 - do the UV ON cells cluster in one part of the retina? (03/12/2026 Phase_00)
 
-a  Cone mosaic (START alignment, door view) with every cell that has a 500 nm OFF RF (colour noise set A): amber = UV
+a  Cone mosaic (START alignment, door view) with every cell that has a 500 nm OFF RF (colour noise sets A-D pooled): amber = UV
    (365 nm) ON only in the ring around the OFF centre (Figure D c), blue = the others
 b  Same mosaic with every categorised cell at its white-noise RF centre: purple = strong scf ON to 420 + 365 nm
    (mean of 92 and 230 min > 5 Hz), grey = the others
@@ -126,7 +126,7 @@ def main():
               "Zebrafish UV-ON circuits are concentrated in the",
               "ventro-temporal 'acute zone' (Zhou et al. 2020)."]
     a.text(0, .95, "\n".join(lines), va="top", fontsize=10, color=INK, family="DejaVu Sans", linespacing=1.5)
-    fig.suptitle("Figure D3  03/12/2026: where are the UV ON cells? (colour noise set A only)", fontsize=12.5, x=.01, ha="left")
+    fig.suptitle("Figure D3  03/12/2026: where are the UV ON cells? (colour noise sets A-D pooled)", fontsize=12.5, x=.01, ha="left")
     fig.tight_layout(rect=[0, 0, 1, .95])
     save(fig, "fig_D3_uv_on_locations", SUB)
     for lab, v in res.items():
