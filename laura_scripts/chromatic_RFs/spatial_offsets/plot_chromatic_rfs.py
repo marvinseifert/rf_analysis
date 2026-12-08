@@ -12,6 +12,11 @@ Rows per cell (top to bottom):
                                own max (channels with quality < --min-q and white are left out)
   kernels                    : sta_single_pixel of every channel (dashed if quality < --min-q)
 optional:
+  --white                    : white-noise RF of the same cells from the recording's white_analysis (extra
+                               covariance-map row, black outline in the overlay, black kernel in the kernels row;
+                               same units as the colour kernels: fraction of spikes on bright - 0.5)
+  --fff-stims I [I ...]      : with --fff, only these stimulus indices (e.g. the scf blocks)
+  --only-class C             : with --split-opponent, plot only this class (opponent / not_opponent / one_colour)
   --sta-frames               : spatial STA frames at --sta-lags (ms before the spike) per colour,
                                fraction of spikes on bright pixels minus 0.5 (one grey scale per cell,
                                so colours can be compared). Reads kernel.npy (memory-mapped).
@@ -72,13 +77,15 @@ RECORDINGS = {
             ("QI > 20 in 500 nm and 420 nm", {"500": 20, "420": 20}),
         ],
     ),
-    # 03/12/2026 colour noise set A (stim 12; 610, 500, 420, 365 nm), run 7 Dec 2026 by
-    # laura_scripts/recording_03_12_2026/rf_pipeline_colour_03_12.py. covariance_only: the per-colour STAs
-    # were made from that colour's spikes only (spike_counts.npy) but reduce_all.py normalised with all
-    # spikes of stim 12, so rms is unusable (RGB-RMS row dropped) and sta_single_pixel is rescaled here.
+    # 03/12/2026 colour noise sets A-D (stim 12-15; 610, 500, 420, 365 nm) pooled per LED, run 8 Dec 2026 by
+    # laura_scripts/recording_03_12_2026/rf_pipeline_colour_pooled_03_12.py (set A only, 7 Dec:
+    # analysis="noise_analysis_colour_setA_QI10"). covariance_only: the per-colour STAs were made from that
+    # colour's spikes only (spike_counts.npy) but reduce_all.py normalised with all spikes of the stimuli,
+    # so rms is unusable (RGB-RMS row dropped) and sta_single_pixel is rescaled here.
     "03_12_2026": dict(
         root=Path("/mnt/mea_nas/Laura/zebrafish_03_12_2026/Phase_00"),
-        analysis="noise_analysis_colour_setA_QI10",
+        analysis="noise_analysis_colour_ABCD_QI10",
+        white_analysis="noise_analysis_32px_white_QI10",   # 32px white A+B+C pooled (stim 4-6, 20-90 min)
         moving_bar_index=3,
         covariance_only=True,
         groups=[
@@ -115,6 +122,10 @@ parser.add_argument("--sta-frames", action="store_true")
 parser.add_argument("--sta-lags", type=float, nargs="*", default=[-400, -300, -200, -150, -100, -50])
 parser.add_argument("--sta-window-um", type=float, default=400.0)
 parser.add_argument("--fff", action="store_true")
+parser.add_argument("--fff-stims", type=int, nargs="*", default=None, help="with --fff: only these stimulus indices")
+parser.add_argument("--white", action="store_true", help="add the white-noise RF (recording's white_analysis)")
+parser.add_argument("--only-class", choices=["opponent", "not_opponent", "one_colour"], default=None,
+                    help="with --split-opponent: plot only this class")
 parser.add_argument("--frame", default="projected", choices=["stimulus", "projected"],
                     help="stimulus: v2 stimulus coordinates; projected: as projected on the retina "
                          "(alignment_geometry, rule changed 8 Oct 2026); both drawn +y down")
@@ -164,7 +175,8 @@ def tf_ext(ext):
 
 
 def label(ch):
-    return str(ch).split("_")[-1]
+    m = re.search(r"led_(\d+)", str(ch))   # pooled channels end in "_A_B_C_D_combined"
+    return m.group(1) if m else str(ch).split("_")[-1]
 
 
 # ------------------------------------------------------------------ data
@@ -184,16 +196,29 @@ kernel_dirs, spike_counts = {}, {}
 for ch in channels:
     folder = re.split(r"[\\/]", rec_cfg["channel_configs"][ch]["root_path"])[-1]
     kernel_dirs[ch] = R["root"] / folder
-    stim_index = int(folder.rsplit("_idx_", 1)[1])
+    pinfo = kernel_dirs[ch] / "pooling_info.json"   # pooled channel (pool_sta_channels.py): sum of several stimuli
+    stim_ids = ([int(st["noise_stim_index"]) for st in json.loads(pinfo.read_text())["sets"]] if pinfo.exists()
+                else [int(folder.rsplit("_idx_", 1)[1])])
+    stim_index = stim_ids[0] if len(stim_ids) == 1 else "+".join(map(str, stim_ids))
     sc = kernel_dirs[ch] / "spike_counts.npy"
     spike_counts[ch] = dict(np.load(sc)) if sc.exists() else {}
+
+wds = None
+if args.white:   # white-noise RF (own pixel grid, same stimulus_v2 frame)
+    wds = xr.open_dataset(R["root"] / R["white_analysis"] / "noise_data_v2.nc")
+    assert wds.attrs.get("rf_map_frame") == "stimulus_v2", "needs a v2 noise_data file"
+    wq = pd.Series(np.nan_to_num(wds.quality.isel(channel=0).values), index=wds.cell_index.values)
+    wxs, wys = wds.x.values, wds.y.values
+    print(f"white RF from {R['white_analysis']}: {(wq > args.min_q).sum()} cells with QI > {args.min_q:g}")
 
 recording = Overview.Recording.load(R["root"] / "overview")
 stim_df = recording.dataframes["stimulus_df"]
 
 if R.get("covariance_only"):
     # stored sta_single_pixel = kernel / (all spikes of the stimulus); rescale to kernel / (this colour's spikes)
-    sp_all = recording.dataframes["spikes_df"].query(f"stimulus_index == {stim_index}").set_index("cell_index")["nr_of_spikes"]
+    # stim_ids: all channels share the same stimuli (one interleaved colour sequence, or the same pooled sets)
+    sp_all = (recording.dataframes["spikes_df"].query(f"stimulus_index in {stim_ids}")
+              .groupby("cell_index")["nr_of_spikes"].sum())
     sta = ds["sta_single_pixel"].load()
     for ch in channels:
         f = np.array([sp_all.get(c, np.nan) / spike_counts[ch].get(c, np.nan) if spike_counts[ch].get(c, 0) else np.nan
@@ -218,11 +243,13 @@ else:
         mb = pd.DataFrame()
 
 fff_stims = []
+FFF_MIN = {}   # stimulus index -> start (min into the recording)
 if args.fff:
     for _, row in stim_df.iterrows():
         name = str(row["stimulus_name"]).strip()
-        if name in FFF_DURATION_S:
+        if name in FFF_DURATION_S and (args.fff_stims is None or int(row["stimulus_index"]) in args.fff_stims):
             fff_stims.append((name, int(row["stimulus_index"]), int(row["nr_repeats"])))
+            FFF_MIN[int(row["stimulus_index"])] = float(row["begin_fr"]) / float(row["sampling_freq"]) / 60
     print("fff presentations:", fff_stims)
 
 
@@ -299,17 +326,18 @@ def select_groups():
 
 
 # ------------------------------------------------------------------ per-cell helpers
-def cutout_centre(m):
+def cutout_centre(m, gx=None, gy=None):
     """Centre of the cutout (non-NaN area) in µm: where the pipeline's polar outline is centred."""
+    gx, gy = (xs, ys) if gx is None else (gx, gy)
     ok = np.isfinite(m)
     rows, cols = np.where(ok.any(1))[0], np.where(ok.any(0))[0]
     if len(rows) == 0:
         return None
-    return xs[cols[0] + len(cols) // 2], ys[rows[0] + len(rows) // 2]
+    return gx[cols[0] + len(cols) // 2], gy[rows[0] + len(rows) // 2]
 
 
-def outline_xy(cell, ch, centre):
-    r = ds.center_outline_um.sel(cell_index=cell, channel=ch).values
+def outline_xy(cell, ch, centre, data=None):
+    r = (ds if data is None else data).center_outline_um.sel(cell_index=cell, channel=ch).values
     if centre is None or not np.any(r > 0):
         return None
     th = np.deg2rad(ds.degree.values)
@@ -317,9 +345,10 @@ def outline_xy(cell, ch, centre):
     return tf_pt(np.append(x, x[0]), np.append(y, y[0]))
 
 
-def crop_slices(cx, cy, half):
-    xi = np.where((xs >= cx - half) & (xs <= cx + half))[0]
-    yi = np.where((ys >= cy - half) & (ys <= cy + half))[0]
+def crop_slices(cx, cy, half, gx=None, gy=None):
+    gx, gy = (xs, ys) if gx is None else (gx, gy)
+    xi = np.where((gx >= cx - half) & (gx <= cx + half))[0]
+    yi = np.where((gy >= cy - half) & (gy <= cy + half))[0]
     return slice(yi[0], yi[-1] + 1), slice(xi[0], xi[-1] + 1)
 
 
@@ -390,7 +419,7 @@ def style(ax, small=True):
 
 def plot_page(cells, title, fname):
     n_ch = len(channels)
-    rows = [("map", lab) for lab in labs] + [("overlay", None)] + ([] if R.get("covariance_only") else [("rgb_rms", None)]) + [("rgb_cm", None),
+    rows = [("map", lab) for lab in labs] + ([("white_map", None)] if wds is not None else []) + [("overlay", None)] + ([] if R.get("covariance_only") else [("rgb_rms", None)]) + [("rgb_cm", None),
                                              ("kernels", None)]
     if args.sta_frames:
         rows += [("sta", lab) for lab in labs]
@@ -421,12 +450,22 @@ def plot_page(cells, title, fname):
         ext = tf_ext(ext)
         outlines = {lab: outline_xy(cell, ch, centres[lab]) if qs[lab] >= args.min_q else None
                     for lab, ch in zip(labs, channels)}
+        w = None
+        if wds is not None and cell in wq.index:
+            wsel = wds.sel(cell_index=cell).isel(channel=0)
+            wcm = wsel.cm_most_important.values
+            wc = cutout_centre(wcm, wxs, wys)
+            wsl = crop_slices(cx, cy, args.crop_um / 2, wxs, wys)
+            wext = tf_ext([wxs[wsl[1]][0] - dx / 2, wxs[wsl[1]][-1] + dx / 2, wys[wsl[0]][-1] + dx / 2, wys[wsl[0]][0] - dx / 2])
+            w = dict(q=wq[cell], cm=wcm[wsl], ext=wext, centre=wc, k=wsel.sta_single_pixel.values,
+                     outline=outline_xy(cell, wds.channel.values[0], wc, wds) if wq[cell] >= args.min_q else None)
 
         title_txt = f"Cell {cell}"
         if cell in getattr(mb, "index", []):
             title_txt += f"\nDSI {mb.loc[cell, 'moving_bar_DSI']:.2f}, OSI {mb.loc[cell, 'moving_bar_OSI']:.2f}"
         if cell in SPECTRAL:
-            title_txt += f"\n{SPECTRAL[cell][1] or 'no clear lobe'}"
+            lobes = (SPECTRAL[cell][1] or "no clear lobe").split(", ")
+            title_txt += "\n" + "\n".join(", ".join(lobes[k:k + 2]) for k in range(0, len(lobes), 2))
         sta = None
         if args.sta_frames:
             sta = {lab: sta_frames(cell, ch, centres[lab] or (cx, cy)) for lab, ch in zip(labs, channels)}
@@ -468,7 +507,24 @@ def plot_page(cells, title, fname):
                 ax.set_xlim(ext[:2]); ax.set_ylim(ext[2], ext[3])
                 ax.set_title(f"{what}{'' if what == 'white' else ' nm'} (QI {qs[what]:.0f})", fontsize=7, pad=2)
                 style(ax)
+            elif kind == "white_map":
+                if w is not None and np.isfinite(w["cm"]).any():
+                    v = np.nanmax(np.abs(w["cm"]))
+                    cmap = plt.get_cmap("coolwarm").copy(); cmap.set_bad("white")
+                    ax.imshow(tf_img(w["cm"]), extent=w["ext"], cmap=cmap, vmin=-v, vmax=v, interpolation="nearest")
+                    if w["outline"] is not None:
+                        ax.plot(*w["outline"], color="black", lw=1.3)
+                        ax.plot(*tf_pt(*w["centre"]), "+", color="black", ms=6)
+                    ax.set_title(f"white (QI {w['q']:.0f})", fontsize=7, pad=2)
+                else:
+                    ax.text(0.5, 0.5, "no white map", transform=ax.transAxes, ha="center", fontsize=7)
+                    ax.set_title("white", fontsize=7, pad=2)
+                ax.set_xlim(ext[:2]); ax.set_ylim(ext[2], ext[3])
+                style(ax)
             elif kind == "overlay":
+                if w is not None and w["outline"] is not None:
+                    ax.plot(*w["outline"], color="black", lw=1.2, ls="--")
+                    ax.plot(*tf_pt(*w["centre"]), "+", color="black", ms=6)
                 for lab in labs:
                     if outlines[lab] is not None:
                         ax.plot(*outlines[lab], color=CH_COLOURS.get(lab, "k"), lw=1.2)
@@ -487,6 +543,8 @@ def plot_page(cells, title, fname):
                     if np.isfinite(k).any():
                         ax.plot(t_ms, k, color=CH_COLOURS.get(lab, "k"), lw=1,
                                 ls="-" if qs[lab] >= args.min_q else "--")
+                if w is not None and np.isfinite(w["k"]).any():
+                    ax.plot(t_ms, w["k"], color="black", lw=1, ls="-" if w["q"] >= args.min_q else "--")
                 ax.axvline(0, color="0.7", lw=0.6); ax.axhline(0.5, color="0.7", lw=0.6)
                 ax.set_title("spectral kernels", fontsize=7, pad=2)
                 ax.set_xlabel("time (ms)", fontsize=6, labelpad=1); ax.set_ylabel("STA", fontsize=6, labelpad=1)
@@ -498,7 +556,7 @@ def plot_page(cells, title, fname):
                 ax.plot(t, p, color="black", lw=0.8)
                 ax.set_xlim(0, FFF_DURATION_S[name]); ax.set_ylim(0, fff_max)
                 ax.tick_params(labelsize=5)
-                ax.set_title(f"{name} (stim {idx})", fontsize=6, pad=1)
+                ax.set_title(f"{name} (stim {idx}, {FFF_MIN.get(idx, np.nan):.0f} min)", fontsize=6, pad=1)
                 if name == "scf" and fff_i == 1 + [s[0] for s in fff_stims].index("scf"):
                     for k2, lab2 in enumerate(SCF_LABELS):
                         ax.text(4 * k2 + 1, 0.97, lab2, transform=ax.get_xaxis_transform(), fontsize=4,
@@ -510,7 +568,7 @@ def plot_page(cells, title, fname):
             if i == 0:
                 ax.set_title(title_txt + "\n" + ax.get_title(), fontsize=7)
             if j == 0 and kind not in ("sta",):
-                row_lab = {"map": f"{what}{'' if what == 'white' else ' nm'}", "overlay": "overlay",
+                row_lab = {"map": f"{what}{'' if what == 'white' else ' nm'}", "white_map": "white", "overlay": "overlay",
                            "rgb_rms": "RGB RMS", "rgb_cm": "RGB |cm|", "kernels": "kernels",
                            "fff": None}[kind]
                 if row_lab:
@@ -518,7 +576,8 @@ def plot_page(cells, title, fname):
                                 ha="center", va="center", fontsize=9, fontweight="bold")
 
     handles = [Line2D([], [], color=CH_COLOURS.get(l, "k"), label=f"{l}{'' if l == 'white' else ' nm'}")
-               for l in labs] + [Line2D([], [], color="0.4", marker="+", ls="", label="cutout centre")]
+               for l in labs] + ([Line2D([], [], color="black", label="white (32px, dashed in overlay)")] if wds is not None else []) \
+        + [Line2D([], [], color="0.4", marker="+", ls="", label="cutout centre")]
     fig.legend(handles=handles, loc="upper left", ncol=len(handles), fontsize=8, frameon=True,
                bbox_to_anchor=(0.005, 1 - 0.45 / fig.get_figheight()))
     fig.suptitle(f"{args.recording} {R['root'].name} stim {stim_index}, {title}.\nRF centre outlines "
@@ -533,8 +592,11 @@ def plot_page(cells, title, fname):
 
 for g, (desc, cells) in enumerate(select_groups(), start=1):
     pages = [cells[k:k + args.per_page] for k in range(0, len(cells), args.per_page)]
+    if args.split_opponent and args.only_class and ["opponent", "not_opponent", "one_colour"][g - 1] != args.only_class:
+        continue
     for p, page in enumerate(pages[: args.max_pages] if args.max_pages else pages, start=1):
-        extra = ("_stimframe" if args.frame == "stimulus" else "") + ("_sta" if args.sta_frames else "") + ("_fff" if args.fff else "")
+        extra = ("_stimframe" if args.frame == "stimulus" else "") + ("_sta" if args.sta_frames else "") + ("_fff" if args.fff else "") \
+            + ("_white" if wds is not None else "")
         name = "cells" if args.cells else f"group{g}"
         if args.split_opponent:
             name = ["opponent", "not_opponent", "one_colour"][g - 1]

@@ -7,7 +7,10 @@ read the cache, except fig_A/fig_D which also read a few STA kernels):
     B_fullfield_changes/build_02_categories.py    per-cell change profiles, 6 categories, chirp ON/OFF phase
     D_colour_rf_structure/build_03_rf_colour.py   STA polarity (white + colour noise set A), UV ON beside the OFF centre
     C_cross_recording/build_04_cross_recording.py scf / csteps ON/OFF and colour balance in every recording on the NAS
-    <subfolder>/fig_*.py                          summary figures A-E
+    F_white_vs_colour_prediction/build_05..08    white vs colour STAs as predictors of scf / csteps (own summary
+                                                  document 03_12_2026p0_white_vs_colour_prediction.html; 05 and 07 run in
+                                                  8-min chunks, re-run until they say saved)
+    <subfolder>/fig_*.py                          summary figures A-F
 Figures go to results/<subfolder>/ (gitignored) and the same subfolder in BOX_RESULTS; the summary document sits at
 the top of both.
 """

@@ -11,6 +11,9 @@ Categories: Ward clustering of max-normalised trajectories (blocks 0-2) of scf O
 ON/OFF, cut at 6 groups, named A-F by their mean profile (names checked by eye on 7 Dec 2026).
 
 Output: CACHE/categories.pkl (one row per cell)
+--no-rep1 (8 Dec 2026): scf features from repeats 2-5 only (repeat 1 has the first-flash artefact at 660 nm after each noise
+block); clusters are named by their overlap with the original categories (overlap table printed); chirp columns copied
+from categories.pkl (chirp unaffected). Output: CACHE/categories_reps2to5.pkl (categories.pkl is not touched).
 """
 import sys
 from pathlib import Path
@@ -89,8 +92,13 @@ def chirp_polarity(cells):
     return out, psth
 
 
+NO_REP1 = "--no-rep1" in sys.argv
+
+
 def main():
     F = pd.read_pickle(CACHE / "fff_features.pkl")
+    if NO_REP1:
+        F = F[(F.fam != "scf") | (F.rep >= 1)]
     C = pd.read_pickle(CACHE / "fff_consistency.pkl")
     M = F.groupby(["fam", "block", "cell"]).mean(numeric_only=True)
     resp = {(f, s): set(C[(C.family == f) & (C.stim == s) & C.resp].cell) for f, ss in (("scf", SCF), ("csteps", CSTEPS)) for s in ss}
@@ -131,6 +139,22 @@ def main():
     X = D[feat].fillna(0).values
     X = X / (np.abs(X).max(1, keepdims=True) + 1e-9)
     cl = fcluster(linkage(X, "ward"), 6, "maxclust")
+    if NO_REP1:
+        old = pd.read_pickle(CACHE / "categories.pkl")
+        tab = pd.crosstab(pd.Series(cl, index=D.index, name="new cluster"), old.cat.reindex(D.index).rename("original category"))
+        print(tab.to_string())
+        from scipy.optimize import linear_sum_assignment
+        r, c = linear_sum_assignment(-tab.to_numpy())
+        names = {tab.index[i]: tab.columns[j] for i, j in zip(r, c)}
+        D["cat"] = [names[k] for k in cl]
+        D["cat_original"] = old.cat.reindex(D.index)
+        moved = (D.cat != D.cat_original).sum()
+        print(f"{moved} of {len(D)} cells changed category compared with the original (all 5 repeats)")
+        for col in [f"chf_{b}" for b in range(4)] + [f"chirp_psth_{b}" for b in range(4)]:
+            D[col] = old[col].reindex(D.index)
+        D.to_pickle(CACHE / "categories_reps2to5.pkl")
+        print(D.cat.value_counts())
+        return
     sizes = {k: int((cl == k).sum()) for k in NAMES}
     if sizes != EXPECTED_SIZES:
         print("WARNING: cluster sizes changed", sizes, "- check the category names against the profiles")
