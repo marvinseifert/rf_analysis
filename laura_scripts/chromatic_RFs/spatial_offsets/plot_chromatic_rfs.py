@@ -16,6 +16,7 @@ optional:
                                covariance-map row, black outline in the overlay, black kernel in the kernels row;
                                same units as the colour kernels: fraction of spikes on bright - 0.5)
   --fff-stims I [I ...]      : with --fff, only these stimulus indices (e.g. the scf blocks)
+  --no-rgb-rms               : leave out the RGB RMS row (keeps RGB |cm|)
   --only-class C             : with --split-opponent, plot only this class (opponent / not_opponent / one_colour)
   --sta-frames               : spatial STA frames at --sta-lags (ms before the spike) per colour,
                                fraction of spikes on bright pixels minus 0.5 (one grey scale per cell,
@@ -87,7 +88,9 @@ RECORDINGS = {
         analysis="noise_analysis_colour_ABCD_QI10",
         white_analysis="noise_analysis_32px_white_QI10",   # 32px white A+B+C pooled (stim 4-6, 20-90 min)
         moving_bar_index=3,
-        covariance_only=True,
+        # 9 Dec 2026: noise_data_v2_spikefix.nc (fix_colour_spike_scaling_03_12.py) has sta_single_pixel and rms
+        # normalised by each colour's own spikes, so no rescaling here and the RGB-RMS row is valid again.
+        data_file="noise_data_v2_spikefix.nc",
         groups=[
             ("QI > 10 in all channels", {"all": 10}),
             ("QI > 20 in 500 nm and 420 nm", {"500": 20, "420": 20}),
@@ -130,6 +133,7 @@ parser.add_argument("--frame", default="projected", choices=["stimulus", "projec
                     help="stimulus: v2 stimulus coordinates; projected: as projected on the retina "
                          "(alignment_geometry, rule changed 8 Oct 2026); both drawn +y down")
 parser.add_argument("--fff-bin-s", type=float, default=0.1)
+parser.add_argument("--no-rgb-rms", action="store_true", help="leave out the RGB RMS row (9 Dec 2026)")
 parser.add_argument("--out", type=Path,
                     default=Path("/home/laura/Box/SUSSEX/Experiments/Zebrafish/Figures/rf_analysis/chromatic_RFs/spatial_offsets"))
 parser.add_argument("--dpi", type=int, default=130)
@@ -180,7 +184,7 @@ def label(ch):
 
 
 # ------------------------------------------------------------------ data
-ds = xr.open_dataset(analysis_dir / "noise_data_v2.nc")
+ds = xr.open_dataset(analysis_dir / R.get("data_file", "noise_data_v2.nc"))
 assert ds.attrs.get("rf_map_frame") == "stimulus_v2", "needs a v2 noise_data file"
 channels = [str(c) for c in ds.channel.values]
 labs = [label(c) for c in channels]
@@ -419,7 +423,7 @@ def style(ax, small=True):
 
 def plot_page(cells, title, fname):
     n_ch = len(channels)
-    rows = [("map", lab) for lab in labs] + ([("white_map", None)] if wds is not None else []) + [("overlay", None)] + ([] if R.get("covariance_only") else [("rgb_rms", None)]) + [("rgb_cm", None),
+    rows = [("map", lab) for lab in labs] + ([("white_map", None)] if wds is not None else []) + [("overlay", None)] + ([] if R.get("covariance_only") or args.no_rgb_rms else [("rgb_rms", None)]) + [("rgb_cm", None),
                                              ("kernels", None)]
     if args.sta_frames:
         rows += [("sta", lab) for lab in labs]

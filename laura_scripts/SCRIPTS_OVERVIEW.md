@@ -80,7 +80,7 @@ Results: the 6px checker (11.7 µm at 1.9476 µm/px) has ~2 % stimulus power at 
 | `cone_bump_power_and_split_half.py` | (1) Half-split of fine structure (map - 6 µm blur) in all quality >= 10 cells, independent sequence halves, shifted-spike and elliptical "smooth twin" controls. (2) Cone-bump power simulation (8 cells x 4 RF types x 20 placements) with a position test. Old schematic mosaic: see the note in the docstring. Its JSON feeds the scripts below. ~50 min. |
 | `shape_twin_control.py` | Stricter control: twin = the cell's own map smoothed 4 µm (same RF shape, no fine detail). Only 2/13 cells pass, by tiny margins. |
 | `cone_bump_checker_size.py` | Same cell simulated with synthetic shuffled 2/4/6 px noise, Laura's row mosaic (UV-B / R-G / G-R / B-UV rows), RFs on all cones or one cone type; maps, position-test power and SNR; mosaic schematic in the figure. |
-| `colour_noise_checks.py` | 15/10 and 22/10 interleaved colour noise (32px): single colour vs white quality, chromatic offset of RF centres (shift and magnification), adaptation after a colour switch.  **FLAG (8 Dec 2026): on 15/10 the 420 nm channel looks inverted** (opposite sign to the interleaved white in 9/9 cells, mirror-image time course; the scf 420 nm step is also opposite to 500 nm in the same cells). Likely a hardware/LED-drive issue on that day, not the analysis; treat 15/10 420 nm polarity and 500-vs-420 opponency as unreliable. |
+| `colour_noise_checks.py` | 15/10 and 22/10 interleaved colour noise (32px): single colour vs white quality, chromatic offset of RF centres (shift and magnification), adaptation after a colour switch.  **FLAG (updated 9 Dec 2026): on 15/10 the 420 nm responses are opposite to 460/500 nm** in the same cells (STA opposite to 500 nm and to the interleaved white in 9/9 cells, mirror-image time course; the scf 420 nm step is also opposite to both 460 and 500 nm, which agree with each other). NOT an inverted channel (same noise file and frames for every LED; the Arduino only switches LEDs) and not the analysis (block timing and colour order checked). Cause unknown: real violet vs blue/green opposition in this retina (15/10 has many ON cells in every channel) or a different LED in the 420 slot that day. Keep 15/10 out of pooled 500-vs-420 comparisons. |
 | `bipolar_scale_split_half.py` | Half-split at bipolar scale (15-50 µm band, Gaussian 3 - 8 µm) against shape twins (own map smoothed 10 µm), all cells. |
 | `bipolar_spots_on_cones.py` | The reproducible 15-50 µm spots of chosen cells on the aligned cone image, their width vs single-cone / bipolar references through the same blur, and the covariance map overlaid. |
 | `band_controls_on_cones.py` | Same band display for a cell and its controls on the cone image: covariance map, STA map, halves A/B, shape twin, shifted-spike halves (+ chance r from 20 shifts). |
@@ -115,9 +115,41 @@ Results in `frequency_offsets/results/` (not in git - copy on Box, see .gitignor
 
 | Script | What it does |
 |---|---|
-| `colour_noise_comparison.py` | Own 8-px-block STAs per colour for 22/10 P1 (10 Hz; 413/500/610 nm) and 15/10 P0 (15 Hz; white/610/500/420 nm, plus white alone): RF above chance per colour (spikes shifted by whole colour cycles), signal ÷ noise, half width, integration time, peak time. ~6.5 min, GPU.  **FLAG (8 Dec 2026): on 15/10 the 420 nm channel looks inverted** (opposite sign to the interleaved white in 9/9 cells, mirror-image time course; the scf 420 nm step is also opposite to 500 nm in the same cells). Likely a hardware/LED-drive issue on that day, not the analysis; treat 15/10 420 nm polarity and 500-vs-420 opponency as unreliable. |
-| `colour_timing_detail.py` | Finer timing in the 15/10 colour noise (interpolated peak, half-height crossings, centre of mass), same cells across colours; polarity per colour (colour opponency).  **FLAG (8 Dec 2026): on 15/10 the 420 nm channel looks inverted** (opposite sign to the interleaved white in 9/9 cells, mirror-image time course; the scf 420 nm step is also opposite to 500 nm in the same cells). Likely a hardware/LED-drive issue on that day, not the analysis; treat 15/10 420 nm polarity and 500-vs-420 opponency as unreliable. |
+| `colour_noise_comparison.py` | Own 8-px-block STAs per colour for 22/10 P1 (10 Hz; 413/500/610 nm) and 15/10 P0 (15 Hz; white/610/500/420 nm, plus white alone): RF above chance per colour (spikes shifted by whole colour cycles), signal ÷ noise, half width, integration time, peak time. ~6.5 min, GPU.  **FLAG (updated 9 Dec 2026): on 15/10 the 420 nm responses are opposite to 460/500 nm** in the same cells (STA opposite to 500 nm and to the interleaved white in 9/9 cells, mirror-image time course; the scf 420 nm step is also opposite to both 460 and 500 nm, which agree with each other). NOT an inverted channel (same noise file and frames for every LED; the Arduino only switches LEDs) and not the analysis (block timing and colour order checked). Cause unknown: real violet vs blue/green opposition in this retina (15/10 has many ON cells in every channel) or a different LED in the 420 slot that day. Keep 15/10 out of pooled 500-vs-420 comparisons. |
+| `colour_timing_detail.py` | Finer timing in the 15/10 colour noise (interpolated peak, half-height crossings, centre of mass), same cells across colours; polarity per colour (colour opponency).  **FLAG (updated 9 Dec 2026): on 15/10 the 420 nm responses are opposite to 460/500 nm** in the same cells (STA opposite to 500 nm and to the interleaved white in 9/9 cells, mirror-image time course; the scf 420 nm step is also opposite to both 460 and 500 nm, which agree with each other). NOT an inverted channel (same noise file and frames for every LED; the Arduino only switches LEDs) and not the analysis (block timing and colour order checked). Cause unknown: real violet vs blue/green opposition in this retina (15/10 has many ON cells in every channel) or a different LED in the 420 slot that day. Keep 15/10 out of pooled 500-vs-420 comparisons. |
 | `plot_colour_noise_comparison.py` | The colour figure. |
+
+### `regional_on_off/`: ON vs OFF across regions, and 03/12 white vs colour RFs (9 Dec 2026)
+Figures + CSVs on Box `Figures/rf_analysis/regional_on_off/` (03/12 colour work in `colour_vs_white_03_12/`). Superseded
+scripts are in `legacy/regional_on_off_superseded_2026_12_09/` (README there).
+
+| Script | What it does |
+|---|---|
+| `on_off_by_region.py` | csteps (first presentation) ON / OFF / ON-OFF per cell, 22 recordings, by retinal region. |
+| `sta_on_off_by_region.py`, `sta_vs_csteps_cells.py` | white STA sign per cell vs csteps class. |
+| `fig_flow_summary.py` | csteps -> white STA flow + centre / surround table (all recordings and 03/12). |
+| `fig_cell_heatmap.py`, `fig_cells_03_12_heatmap.py` | one row per cell: csteps, white STA, centre, surround (coolwarm). |
+| `surround_ring_test.py`, `fig_surround_ring_test.py`, `cm_surround.py` | opposite-sign surround: fixed 100-250 um ring (all-cells run paused, resumable with `--all-cells`) and from the covariance map. |
+| `cells_03_12.py` | 03/12 per-cell table: pipeline centre radius, centre / ring signal per channel (base for the others). |
+| `transition_test_03_12.py` | hidden ON+OFF at the RF centre (spike-triggered transitions vs the marginal expectation). |
+| `fig_white_rfs_03_12.py` | all 03/12 white RFs: covariance map (normal and +-15 %), STA at the surround time, centre vs ring time course. |
+| `csteps_psth_03_12.py` | csteps PSTHs by white-RF group (ON latency in ON-OFF cells without a surround). |
+| `own_rf_03_12.py` | each channel's own centre and data-driven surround (radial covariance profile; white surround reaches ~320 um). |
+| `pipeline_centre.py` | RF pipeline position (`positions`, 2 um) -> kernel_stack block coordinates. |
+| `fig_peak_location_03_12.py` | MAIN 03/12 colour figure: peak of each RF (white, 610, 500, 420, 365) - rotated average maps, polarity, opposite lobe, distance. RF = pipeline QI > 10 and colour RF within 500 um of the white RF. Writes peak_location / peak_opposite CSVs. |
+| `fig_opponency_03_12.py` | chromatic opponency combinations by peak polarity (15 / 84 cells). |
+| `fig_opponent_cells_pipeline_maps_03_12.py` | the opponent cells (+ 2 all-OFF): pipeline covariance maps, outline overlay, RGB, sta_single_pixel, scf / csteps 230 min. |
+| `fig_opponent_cells_03_12.py` | same cells with kernel_stack maps at the peak time (32 um blocks) and z-scored STAs; provides `resp_panel`. |
+| `fig_rf_nuances_03_12.py` | draft: what the peak figure hides (biphasic shape, where / when opposite lobes are). |
+| `fig_15_10_on_cells.py`, `fig_csteps_examples.py`, `fig_on_off_combined.py` | earlier 9 Dec figures (15/10 ON cells, csteps examples, combined ON / OFF). |
+
+### Other folders added 2-9 Dec 2026
+- `recording_02_12_2026/`: headless overview / STA runs for the 02/12 recording.
+- `recording_03_12_2026/fix_colour_spike_scaling_03_12.py`: writes `noise_data_v2_spikefix.nc` (colour STAs normalised by each colour's own spikes).
+- `chromatic_RFs/check_15_10_420/`: 15/10 420 nm checks (spike counts, STA per repeat).
+- `03_12_2026p0_exploration/G_4px_bar_reverse_correlation/`: 4px 660 nm moving bar reverse correlation (03/12 stim 25).
+- `adaptation_protocol_checks/`: fff repeats, response timing, recovery and drift for the adaptation protocol.
+- `ND_22_04_2026/`: tuning curves.
 
 ### `Cone_imaging/`: cone mosaic spacing
 

@@ -468,6 +468,17 @@ def sta_2d_cov_collapse(
             nr_of_spikes = recording_config.overview.spikes_df.query(
                 f"stimulus_index in {stimulus_ids} & cell_index=={cell_idx}"
             )["nr_of_spikes"].sum()
+            # Colour-sequence / pooled channels: the kernel holds only the spikes used for this colour
+            # (spike_counts.npy written by the colour-sequence STA / pool_sta_channels.py), so normalise by those.
+            # Before 9 Dec 2026 all spikes of the stimulus were used here (03/12/2026 colour data affected; fixed
+            # copies: noise_data_v2_spikefix.nc). Old version: legacy/combined_analysis/reduce_all_before_colour_spike_fix_2026_12_09.py
+            spike_counts_file = (
+                recording_config.channel_configs[channel].root_path / "spike_counts.npy"
+            )
+            if spike_counts_file.exists():
+                colour_counts = dict(np.load(spike_counts_file))
+                if colour_counts.get(cell_idx, 0) > 0:
+                    nr_of_spikes = colour_counts[cell_idx]
             sta_per_spike_raw, rms = calculate_rms(subset, nr_of_spikes)
             # Interpolate covariance map if needed, will return same data if no interpolation needed
             rms_store.loc[cell_idx, channel] = interpolate_2d_results(
