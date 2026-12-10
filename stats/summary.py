@@ -3,6 +3,7 @@ from typing import List, Dict
 import xarray as xr
 import numpy as np
 from organize.decorators import depends_on
+from organize.dataset_io import load_dataset_netcdf, save_dataset_netcdf
 import polars as pl
 import math
 from circle_fit import standardLSQ
@@ -79,7 +80,7 @@ def calculate_stats(
         circular_reduction_config: "Circular_Reduction_Config",
         analysis_folder: str,
 ):
-    ds = xr.load_dataset(
+    ds = load_dataset_netcdf(
         recording_config.root_path
         / recording_config.output_folder
         / analysis_folder
@@ -192,11 +193,10 @@ def calculate_stats(
     ds["center_shift"] = center_shifts
     ds["tilt"] = tilts
     ds["angle"] = angles
-    ds.to_netcdf(
+    save_dataset_netcdf(
+        ds,
         recording_config.root_path
         / recording_config.output_folder
         / analysis_folder
         / "noise_data.nc",
-        engine="netcdf4",
-        encoding={var: {"zlib": True, "complevel": 9} for var in ds.data_vars},
     )

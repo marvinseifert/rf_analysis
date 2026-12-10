@@ -9,8 +9,10 @@ from tqdm import tqdm
 
 from dim_reduction.circular_reduction import polar_transform
 from loading.load_sta import load_and_realign_center
+from loading.quality_loading import load_quality_data
 from location.locate import locate_across_channels
 from location.x_array import x_y_and_scale
+from organize.dataset_io import load_dataset_netcdf, save_dataset_netcdf
 from organize.decorators import depends_on
 import matplotlib.pyplot as plt
 from location.locate import px_int_to_um
@@ -125,14 +127,11 @@ def interpolate_pixel_space(array, x_num, y_num):
     corresponding to a flattened 2D image (Row-Major/C-style).
     """
 
-    array = array.interp(
-        x=np.linspace(array.coords["x"][0].item(), array.coords["x"][-1].item(), x_num)
+    resampled = array.interp(
+        x=np.linspace(array.x[0], array.x[-1], x_num),
+        y=np.linspace(array.y[0], array.y[-1], y_num),
     )
-
-    array = array.interp(
-        y=np.linspace(array.coords["y"][0].item(), array.coords["y"][-1].item(), y_num)
-    )
-    return array
+    return resampled
 
 
 def fill_defaults(  # noqa: F821  # noqa: F821
@@ -203,7 +202,7 @@ def fill_defaults(  # noqa: F821  # noqa: F821
             ),
             dtype=np.float32,
         ),
-        dims=["cell_index", "channel", "y", "x"],
+        dims=["cell_index", "channel", "x", "y"],
         coords={
             "cell_index": cell_indices,
             "channel": recording_config.channel_names,
@@ -300,46 +299,9 @@ def sta_2d_cov_collapse(
     None (saves results to disk)
     """
 
-    # 1. Extract some general parameters
-    channel_roots = [
-        channel["root_path"] for channel in recording_config.channel_configs.values()
-    ]
-    nr_cells = np.max(recording_config.overview.spikes_df["cell_index"]) + 1
-    nr_channels = recording_config.nr_channels
-
-    # 2. Locate cells across channels
-    # This is done by taking the weighted average of the positions of the cells in each individual channel,
-    # with the weights being the quality metrics of the cells in each channel.
-    cell_qualities, positions = locate_across_channels(
-        channel_roots,
-        threshold=collapse_2d_config.threshold,
-        channel_names=recording_config.channel_names,
-        channel_configs=recording_config.channel_configs,
+    cell_qualities, positions, quality_data, sta_paths_2d = load_quality_data(
+        recording_config, collapse_2d_config.threshold
     )
-
-    # 3. Reshape Quality Data (Must be 2D: N_cells,  N_channels)
-    quality_data = (
-        cell_qualities.sel(metrics="quality")
-        .to_numpy()  # This is likely 2D already (channel x cell_index) from xarray/polars
-        .flatten("F")  # This flattens it 1D, Fortran-style (channel repeats first)
-        .reshape(nr_cells, nr_channels, order="C")
-        # ^^^^^ IMPORTANT: Reshape to (N_cells, N_channels), using C-order
-        # because the flattened F-order data naturally arranges itself that way when reshaping to (N_cells, N_channels)
-    )
-
-    # 4. Create STA paths array which is ( N_cells, N_channels)
-    sta_paths_1d = np.array(
-        [
-            str(
-                Path(channel_roots[channel].parts[-1])
-                / f"cell_{cell_idx}"
-                / "kernel.npy"
-            )
-            for cell_idx in cell_qualities["cell_index"].values
-            for channel in range(nr_channels)
-        ]
-    )
-    sta_paths_2d = sta_paths_1d.reshape(nr_cells, nr_channels)
 
     # 5. Create empty xarray Dataset
     ds = xr.Dataset(
@@ -361,13 +323,12 @@ def sta_2d_cov_collapse(
         },
     )
     # save as netcdf file with compression
-    ds.to_netcdf(
+    save_dataset_netcdf(
+        ds,
         recording_config.root_path
         / recording_config.output_folder
         / analysis_folder
         / "noise_data.nc",
-        engine="netcdf4",
-        encoding={var: {"zlib": True, "complevel": 9} for var in ds.data_vars},
     )
     # 6. Define default output values (zeros) for all variables to be calculated in the loop
     (
@@ -569,15 +530,19 @@ def sta_2d_cov_collapse(
             cm_final_array[
                 cell_idx,
                 channel_idx,
-                y_grid,
                 x_grid,
-            ] = cm_most_important_store[cell_idx, channel_idx, :, :]
+                y_grid,
+            ] = (
+                cm_most_important_store[cell_idx, channel_idx, :, :]
+                .transpose("y", "x")
+                .values
+            )  # need transpose because of numpy indexing being y x
             rms_final[
                 cell_idx,
                 channel_idx,
-                y_grid,
                 x_grid,
-            ] = rms_store[cell_idx, channel_idx, :, :]
+                y_grid,
+            ] = rms_store[cell_idx, channel_idx, :, :].transpose("y", "x").values
             # Place the sta time course at the correct time indices
             sta_final_array[cell_idx, channel_idx, :] = sta_single_store[
                 cell_idx, channel_idx, :
@@ -609,13 +574,12 @@ def sta_2d_cov_collapse(
     print("Finished, saving dataset.")
 
     # Save the updated dataset
-    ds.to_netcdf(
+    save_dataset_netcdf(
+        ds,
         recording_config.root_path
         / recording_config.output_folder
         / analysis_folder
         / "noise_data.nc",
-        engine="netcdf4",
-        encoding={var: {"zlib": True, "complevel": 9} for var in ds.data_vars},
     )
 
 
@@ -627,7 +591,7 @@ def circular_reduction(
     circular_reduction_config: "Circular_Reduction_Config",
     analysis_folder: str,
 ):
-    ds = xr.load_dataset(
+    ds = load_dataset_netcdf(
         recording_config.root_path
         / recording_config.output_folder
         / analysis_folder
@@ -782,13 +746,12 @@ def circular_reduction(
     ds["surround_std"] = surround_std
     # Save the updated dataset
     print("Finished circular reduction, saving dataset.")
-    ds.to_netcdf(
+    save_dataset_netcdf(
+        ds,
         recording_config.root_path
         / recording_config.output_folder
         / analysis_folder
         / "noise_data.nc",
-        engine="netcdf4",
-        encoding={var: {"zlib": True, "complevel": 9} for var in ds.data_vars},
     )
 
     return

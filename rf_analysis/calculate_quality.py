@@ -2,6 +2,7 @@ from __future__ import annotations
 import numpy as np
 from pathlib import Path
 from smoothing.gaussian import smooth_ker
+from organize.dataset_io import save_dataset_netcdf
 from multiprocessing import Pool, cpu_count
 from functools import partial
 import tqdm
@@ -147,4 +148,4 @@ def calculate_rf_quality(
         pool.close()
         pool.join()
         results = xr.concat(results, dim="cell_index")
-        results.to_netcdf(folder / "quality.nc")
+        save_dataset_netcdf(results, folder / "quality.nc")

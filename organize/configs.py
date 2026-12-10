@@ -23,6 +23,7 @@ import warnings
 from combined_analysis.reduce_all import sta_2d_cov_collapse, circular_reduction
 import numpy as np
 from stats.summary import calculate_stats
+from phase.phase_analysis import calc_phase_stats
 
 
 # %%
@@ -202,8 +203,8 @@ class Collapse_2d_Config(Loadable_Model):
         for channel_name in self.recording_config.channel_configs:
             cut_size_px = (
                 (
-                        self.cut_size_um
-                        / self.recording_config.channel_configs[channel_name].pixel_size
+                    self.cut_size_um
+                    / self.recording_config.channel_configs[channel_name].pixel_size
                 )
                 .round()
                 .astype(int)
@@ -214,15 +215,15 @@ class Collapse_2d_Config(Loadable_Model):
             max_cut_size_px[channel_name] = cut_size_px
             max_half_cut_size_px[channel_name] = half_cut
             extended_cut_size_px[channel_name] = (
-                    self.recording_config.channel_configs[channel_name].image_shape
-                    + cut_size_px
+                self.recording_config.channel_configs[channel_name].image_shape
+                + cut_size_px
             )
             border_buffer_px[channel_name] = (
-                                                     extended_cut_size_px[channel_name]
-                                                     - self.recording_config.channel_configs[channel_name].image_shape
-                                             ) // 2
+                extended_cut_size_px[channel_name]
+                - self.recording_config.channel_configs[channel_name].image_shape
+            ) // 2
             max_radius_px[channel_name] = (
-                    np.sqrt(cut_size_px.max() ** 2 + cut_size_px.max() ** 2) // 2
+                np.sqrt(cut_size_px.max() ** 2 + cut_size_px.max() ** 2) // 2
             )
 
         object.__setattr__(self, "cut_size_px", max_cut_size_px)
@@ -243,6 +244,38 @@ class Circular_Reduction_Config(Loadable_Model):
     degree_bins: int = Field(default=10)
 
 
+class Phase_Analysis_Config(Loadable_Model):
+    """
+    Configuration for complex-PCA phase analysis of spatiotemporal STAs.
+
+    Parameters
+    ----------
+    n_components : int
+        Number of complex principal components (CPCs) to compute and keep per cell.
+    smoothing_sigma : float
+        Gaussian sigma (in subset pixels) applied to the real and imaginary parts of
+        the CPC spatial map before phase/magnitude extraction. Set to 0 to disable.
+    profile_sigma_extent : float
+        Half-length of the CPC1 phase-gradient profile line, in units of the
+        magnitude-weighted spatial standard deviation along the gradient axis. The line
+        spans +/- profile_sigma_extent * sigma about the centroid.
+    profile_n_samples : int
+        Number of points sampled along the phase-gradient profile line.
+    gradient_threshold_frac : float
+        Significance threshold (fraction of peak magnitude) for the pixels used to
+        estimate the CPC1 phase gradient and its coherence.
+    """
+
+    model_config = ConfigDict(arbitrary_types_allowed=True)
+    JSON_FILENAME: ClassVar[str] = "phase_analysis_config.json"
+    output_folder: Path | None = Field(default=None)
+    n_components: int = Field(default=2)
+    smoothing_sigma: float = Field(default=2.0)
+    profile_sigma_extent: float = Field(default=2.0)
+    profile_n_samples: int = Field(default=64)
+    gradient_threshold_frac: float = Field(default=0.2)
+
+
 class Analysis_Pipeline:
     """
     Wrapper that collects analysis configuration objects and executes
@@ -254,6 +287,7 @@ class Analysis_Pipeline:
         "Noise_Stimulus_Config": Noise_Stimulus_Config,
         "Collapse_2d_Config": Collapse_2d_Config,
         "Circular_Reduction_Config": Circular_Reduction_Config,
+        "Phase_Analysis_Config": Phase_Analysis_Config,
         # Add any other config classes you create
     }
 
@@ -263,14 +297,15 @@ class Analysis_Pipeline:
         "sta_2d_cov_collapse": sta_2d_cov_collapse,
         "circular_reduction": circular_reduction,
         "calculate_stats": calculate_stats,
+        "calc_phase_stats": calc_phase_stats,
     }
 
     def __init__(
-            self,
-            analysis_folder: str,
-            recording_config: Recording_Config,
-            other_configs: List[Any] = None,
-            tasks: Optional[List[Callable[..., Any]]] = None,
+        self,
+        analysis_folder: str,
+        recording_config: Recording_Config,
+        other_configs: List[Any] = None,
+        tasks: Optional[List[Callable[..., Any]]] = None,
     ):
         if other_configs is None:
             other_configs = []
@@ -385,7 +420,7 @@ class Analysis_Pipeline:
         config_types = [type(config).__name__ for config in self.configs.values()]
 
         with open(
-                self.root_output_folder / self.analysis_folder / "tasks_configs.json", "w"
+            self.root_output_folder / self.analysis_folder / "tasks_configs.json", "w"
         ) as f:
             json.dump(
                 {
@@ -402,7 +437,7 @@ class Analysis_Pipeline:
 
     def load_existing(self):
         task_json_path = (
-                self.root_output_folder / self.analysis_folder / "tasks_configs.json"
+            self.root_output_folder / self.analysis_folder / "tasks_configs.json"
         )
         configs = []
         with open(task_json_path, "r") as f:

@@ -6,6 +6,7 @@ import networkx as nx
 from xarray import Dataset, DataTree
 
 from graph.build_graph import array_to_graph
+from organize.dataset_io import load_dataarray_netcdf
 import xarray as xr
 from pathlib import Path
 import math
@@ -188,7 +189,7 @@ def locate_across_channels(
 
     # 1. INITIAL SETUP: Load the first channel and prepare it
     # Load the first channel's data
-    first_channel_data = xr.load_dataarray(channel_paths[0] / "quality.nc")
+    first_channel_data = load_dataarray_netcdf(channel_paths[0] / "quality.nc")
     # Ensure the 'channel' coordinate exists on the first data item
     if channel_names:
         first_channel_data = first_channel_data.assign_coords(
@@ -202,7 +203,7 @@ def locate_across_channels(
 
     # 2. LOAD AND COLLECT ALL REMAINING CHANNEL DATA
     for i, channel_path in enumerate(channel_paths[1:], start=1):
-        quality_array = xr.load_dataarray(channel_path / "quality.nc")
+        quality_array = load_dataarray_netcdf(channel_path / "quality.nc")
         # Assign the correct channel name coordinate if available
         if channel_names:
             quality_array = quality_array.assign_coords(channel=channel_names[i])
