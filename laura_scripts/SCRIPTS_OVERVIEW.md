@@ -142,6 +142,15 @@ scripts are in `legacy/regional_on_off_superseded_2026_12_09/` (README there).
 | `fig_opponent_cells_03_12.py` | same cells with kernel_stack maps at the peak time (32 um blocks) and z-scored STAs; provides `resp_panel`. |
 | `fig_rf_nuances_03_12.py` | draft: what the peak figure hides (biphasic shape, where / when opposite lobes are). |
 | `fig_15_10_on_cells.py`, `fig_csteps_examples.py`, `fig_on_off_combined.py` | earlier 9 Dec figures (15/10 ON cells, csteps examples, combined ON / OFF). |
+| `fig_peak_location_cm_03_12.py` | (10 Dec) the peak-location figure from the pipeline covariance maps (centroid of \|cm\|, polarity from sta_single_pixel) + biphasic panel. |
+| `fig_opponent_cells_pipeline_maps_03_12.py` | (10 Dec) opponent cells with pipeline cm maps (2 um), outline overlay, RGB \|cm\|, sta_single_pixel, scf / csteps 230 min. |
+| `chromatic_offsets.py` | (10 Dec) colour RF centre offsets per recording (`--recording 03_12_2026 / 15_10_2026 / 22_10_2026`, `--ref 500 / white`); colour vs white positions compared in each canvas' um coordinates (canvases differ in size). |
+| `fig_chromatic_offsets_summary.py` | (10 Dec) FINAL offset summary: 3 recordings x (relative to white / green) x (QI > 10 / > 20), polar plots + zoomed average-shift arrows. |
+| `fig_chromatic_offsets_by_polarity_03_12.py` | (10 Dec) 03/12 offsets split by RF-centre polarity (`20` or `10` = QI threshold): UV ON displaced, UV OFF not. |
+
+Also in `03_12_2026p0_exploration/F_white_vs_colour_prediction/` (10 Dec): `fig_F21_chirp_tuning.py` (chirp ON / OFF tuning, 3
+presentations), `fig_F22_scf_sensitivity_adjusted.py` (scf tuning + PSTHs corrected by the csteps contrast sensitivity),
+`fig_F23_phase_gradient_vs_dsi_osi.py` (moving-bar DSI / OSI for 03/12 + phase gradient read from the phase_analysis plots).
 
 ### Other folders added 2-9 Dec 2026
 - `recording_02_12_2026/`: headless overview / STA runs for the 02/12 recording.

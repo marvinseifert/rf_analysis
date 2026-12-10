@@ -63,8 +63,15 @@ def main():
         wy0, wx0 = np.unravel_index(np.argmax(Ksw0), Ksw0.shape)
         if np.hypot((pw[1] - 207.5) / 16 - wy0, (pw[0] - 207.5) / 16 - wx0) > 2:
             pw = np.array([wx0 * 16 + 207.5, wy0 * 16 + 207.5])
+        # canvas index -> um: the white and colour canvases differ in size (1400 x 1200 vs 1300 x 1100 px), so compare
+        # positions in each canvas' own um coordinates, never raw indices (10 Dec 2026 fix: the index comparison
+        # created a spurious ~140 um white-colour offset)
+        wum = np.array([wnc.x.values[0] + pw[0] * (wnc.x.values[1] - wnc.x.values[0]),
+                        wnc.y.values[0] + pw[1] * (wnc.y.values[1] - wnc.y.values[0])])
         for l in ("610", "500", "420", "365"):
-            if QI[k, leds.index(l)] > QI_MIN and np.hypot(*(cnc.positions.sel(cell_index=c, channel=chn[l]).values - pw)) * 2 > FAR_UM:
+            ci = cnc.positions.sel(cell_index=c, channel=chn[l]).values
+            cum = np.array([cnc.x.values[int(ci[0])], cnc.y.values[int(ci[1])]])
+            if QI[k, leds.index(l)] > QI_MIN and np.hypot(*(cum - wum)) > FAR_UM:
                 QI[k, leds.index(l)] = 0
                 dropped.append((c, l))
     print("colour RFs dropped (pipeline position > %d um from the white RF):" % FAR_UM, dropped)
