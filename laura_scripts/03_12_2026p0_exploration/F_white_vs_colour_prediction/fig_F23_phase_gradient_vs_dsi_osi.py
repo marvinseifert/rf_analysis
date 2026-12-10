@@ -1,7 +1,8 @@
 """
 F23 (10 Dec 2026, Laura): moving-bar direction / orientation selectivity of 03/12 cells vs the white-noise RF phase gradient.
 
-1 Moving-bar features (white bar, stim 3; 8 directions x 10 repeats) with the fff pipeline's
+1 Moving-bar features (white bar, stim 3; 8 directions x 10 repeats x 374 frames at 60 Hz - frames per direction taken
+  from the triggers, NOT the pipeline default of 300) with the fff pipeline's
   extract_moving_bar_features.calculate_moving_bar_features (peak-vs-opposite DSI, orientation-vector OSI). Saved to
   Box 03_12_2026p0_exploration/moving_bar_features_03_12_2026.csv and to chromatic_RFs/spatial_offsets/ (the cache
   plot_chromatic_rfs.py reads for its DSI / OSI titles). Skipped if the csv exists (--recompute to redo).
@@ -17,6 +18,13 @@ Figures (Box 03_12_2026p0_exploration/):
   phase_gradient_vs_DSI_OSI.png             gradient vs DSI and vs OSI (filled = RF inside, open = at the edge)
   phase_gradient_top_bottom_DSI_OSI.png     right-hand panels of the phase_gradient plots for the top / bottom 10 DSI
                                             and OSI cells (white QI > 20, edge cells excluded)
+  moving_bar_phase_<top|bottom>_5_<DSI|OSI>.png   per cell (top / bottom 5, same selection): moving-bar polar plot
+                                            (response per direction, Hz; direction convention of the DSI code: up = 0 deg,
+                                            clockwise; arrow = preferred direction) | phase overview | phase gradient plot.
+                                            NOTE: the phase plots are in stimulus coordinates, the bar directions in the
+                                            projected frame - do not compare their angles directly. A raster column
+                                            (10 repeats per direction, same spike split as the DSI code) sits between
+                                            the polar plot and the phase plots.
 """
 import os
 import re
@@ -33,6 +41,7 @@ from scipy import stats
 
 REPO = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(REPO / "laura_scripts" / "Seaborn" / "fff_feature_pipeline"))
+sys.path.insert(0, str(REPO))
 
 REC = Path("/mnt/mea_nas/Laura/zebrafish_03_12_2026/Phase_00")
 PHASE = REC / "32px_15Hz_20mins_shuffle_x4_A_B_C_combined" / "phase_analysis"
@@ -46,10 +55,21 @@ def moving_bar():
     if MB_CSV.exists() and "--recompute" not in sys.argv:
         return pd.read_csv(MB_CSV)
     from extract_moving_bar_features import calculate_moving_bar_features
-    mb = calculate_moving_bar_features(REC / "overview", 3)
+    mb = calculate_moving_bar_features(REC / "overview", 3, frames_per_direction=frames_per_direction())
     for p in (MB_CSV, BOX / "chromatic_RFs" / "spatial_offsets" / "moving_bar_features_03_12_2026.csv"):
         mb.to_csv(p, index=False)
     return mb
+
+
+def frames_per_direction(n_rep=10, n_dir=8):
+    """frames per direction from the triggers (03/12 moving_bar_1000x800: 29920 triggers = 10 x 8 x 374). The fff
+    pipeline's default (300) is only right for the older bar files - with 300 the spikes land in the wrong directions."""
+    from polarspike import Overview
+    row = Overview.Recording.load(REC / "overview").stimulus_df.query("stimulus_index==3").iloc[0]
+    n = len(row.trigger_fr_relative)
+    fpd = n / (n_rep * n_dir)
+    assert abs(fpd - round(fpd)) < 1e-6, f"{n} triggers are not {n_rep} x {n_dir} x whole frames"
+    return int(round(fpd))
 
 
 def gradients(tmp="/tmp/_phase_title.png"):
@@ -137,6 +157,73 @@ def main():
                  "white noise A+B+C) for the moving-bar top / bottom 10 DSI and OSI cells\n(responsive to the bar, white "
                  "RF QI > 20, RF centre >= 100 µm from the stimulus edge)", x=0.01, ha="left", fontsize=17)
     fig.savefig(OUT / "phase_gradient_top_bottom_DSI_OSI.png", dpi=70)
+    plt.close(fig)
+
+    # per group: moving-bar polar plot + phase overview + phase gradient, top / bottom 5
+    from laura_scripts.Alignment_pipeline.alignment_geometry import moving_bar_direction_names, moving_bar_directions_deg
+    names = list(moving_bar_direction_names(REC / "overview"))
+    degs = np.asarray(moving_bar_directions_deg(np.array(names)), float)
+    order = np.argsort(degs)
+    # rasters: same spike split as the DSI code (fff pipeline), 374 frames per direction
+    from extract_moving_bar_features import MovingBarFeatureConfig, split_moving_bar_spikes
+    from fff_common import get_cell_stimulus_spikes
+    from loading.polarspike_triggers import pad_to_repeats
+    from polarspike import Overview
+    recording = Overview.Recording.load(REC / "overview")
+    pad_to_repeats(recording, 3, 10)
+    fpd = frames_per_direction()
+    cfg = MovingBarFeatureConfig(stimulus_index=3, frames_per_direction=fpd, direction_names=np.array(names),
+                                 directions_deg=degs)
+    dur = fpd / 60
+    for (lab, cells, col), tag in zip(lists, ("top_5_DSI", "bottom_5_DSI", "top_5_OSI", "bottom_5_OSI")):
+        cells = list(cells[:5])
+        RH = 6.2
+        fig = plt.figure(figsize=(30, RH * len(cells) + 2.2))
+        fig.set_size_inches(36, fig.get_size_inches()[1])
+        gs = fig.add_gridspec(len(cells), 4, width_ratios=[1, 1.15, 3.1, 2.3], wspace=0.08, hspace=0.42, left=0.025,
+                              right=0.995, top=1 - 2.3 / (RH * len(cells) + 2.2), bottom=0.01)
+        for i, c in enumerate(cells):
+            r = K.loc[c]
+            resp = np.array([mb.loc[c, f"moving_bar_response_{n.replace('-', '_')}"] for n in names])
+            a = fig.add_subplot(gs[i, 0], projection="polar")
+            th = np.radians(np.r_[degs[order], degs[order][0]])
+            a.plot(th, np.r_[resp[order], resp[order][0]], "-o", color=col, lw=2, ms=4)
+            a.fill(th, np.r_[resp[order], resp[order][0]], color=col, alpha=0.15)
+            a.set_theta_zero_location("N"); a.set_theta_direction(-1)        # up = 0, clockwise (as the DSI code)
+            a.set_thetagrids([0, 90, 180, 270], ["up", "right", "down", "left"], fontsize=9)
+            pd_ = np.radians(mb.loc[c, "moving_bar_preferred_direction_deg"])
+            a.annotate("", xy=(pd_, resp.max()), xytext=(0, 0),
+                       arrowprops=dict(arrowstyle="-|>", color="black", lw=1.5, shrinkA=0, shrinkB=0))
+            a.tick_params(labelsize=8)
+            a.set_title(f"cell {c}:  DSI {r.moving_bar_DSI:.2f},  OSI {r.moving_bar_OSI:.2f},  peak {r.peak:.0f} Hz",
+                        fontsize=14, color=col, fontweight="bold", pad=22, loc="left")
+            # raster: directions in angle order (up, up-right, ... clockwise), 10 repeats each
+            a = fig.add_subplot(gs[i, 1])
+            ras = split_moving_bar_spikes(get_cell_stimulus_spikes(recording, int(c), 3), cfg)["raster_by_direction"]
+            for di, k in enumerate(order):
+                for rr, x in enumerate(ras[names[k]]):
+                    y = di * 11 + rr
+                    a.vlines(x, y, y + 0.85, color="black", lw=0.5)
+                a.axhline(di * 11 - 0.5, color="#dddddd", lw=0.6)
+            a.set_yticks([di * 11 + 4.5 for di in range(len(order))], [names[k] for k in order], fontsize=9)
+            a.set_ylim(len(order) * 11 - 0.5, -0.5); a.set_xlim(0, dur)
+            a.set_xlabel("time in sweep (s)", fontsize=9); a.tick_params(axis="x", labelsize=8)
+            a.spines[["top", "right"]].set_visible(False)
+            a.set_title("raster (10 repeats per direction)", fontsize=10, pad=6)
+            for j, (fname, crop) in enumerate(((f"cell_{c}_overview.png", (0, 0.1, 1, 1)),
+                                               (f"cell_{c}_phase_gradient.png", (0, 0, 1, 1)))):
+                a = fig.add_subplot(gs[i, 2 + j])
+                im = Image.open(PHASE / fname); W, H = im.size
+                a.imshow(im.crop((int(W * crop[0]), int(H * crop[1]), int(W * crop[2]), int(H * crop[3]))),
+                         interpolation="lanczos")
+                a.axis("off")
+        fig.suptitle(f"03/12/2026: {lab.replace('10', '5')} cells (responsive to the bar, white RF QI > 20, not at the "
+                     "stimulus edge): moving-bar responses per direction (left; arrow = preferred direction) | moving-bar "
+                     "raster | phase overview | phase gradient\n(phase plots in stimulus coordinates, bar directions in the projected "
+                     "frame - compare their angles only after converting)", x=0.01, ha="left", fontsize=15)
+        fig.savefig(OUT / f"moving_bar_phase_{tag}.png", dpi=65)
+        plt.close(fig)
+        print("saved", tag, cells)
     print("saved")
 
 
