@@ -232,15 +232,17 @@ def main():
 
     a = fig.add_subplot(gs[2, 4]); a.axis("off")
     med = D.groupby("ch")[["off_r50", "on_r50", "on_peak_r"]].median()
-    txt = ("ON beyond the OFF centre\n\n"
-           f"Blue / UV ON: a separate source.\n   Diffuse (half-peak radius {med.loc['420', 'on_r50']:.0f} / "
+    txt = ("ON beyond the OFF centre (updated 14 Dec)\n\n"
+           f"Blue / UV ON: a separate input.\n   Diffuse (half-peak radius {med.loc['420', 'on_r50']:.0f} / "
            f"{med.loc['365', 'on_r50']:.0f} um\n   vs OFF {med.loc['white', 'off_r50']:.0f} um), beside the centre,\n"
-           "   SLOWER than OFF. OFF-centre cells\n   with it respond to blue / UV light ON\n   in scf more often.\n\n"
+           "   SLOWER than OFF. In scf steps a late\n   ON (~200 ms) where one linear filter\n"
+           "   predicts suppression -> separately\n   rectified ON input.\n\n"
            f"Red ON: fast lobe ON the centre\n   ({med.loc['610', 'on_peak_r']:.0f} um), right after the OFF lobe.\n"
-           "   OPEN: a separate red ON input, or a\n   transient (biphasic) red filter?\n"
-           "   Not linked to red light ON in scf.\n\n"
-           "OFF: all colours, ~80 um.\n\n"
-           "White adds them up: OFF wins in small\nareas, ON in large ones.\n\n"
+           "   scf steps fit ONE biphasic red\n   filter + threshold (no extra ON).\n\n"
+           "Fast burst (~35 ms) in nearly all\n   OFF-centre cells (scf + csteps),\n"
+           "   predicted by no STA. Hidden fast ON\n   or any-change response? (open)\n"
+           "   Panel i counts it as light ON too.\n\n"
+           "OFF: all colours, ~80 um. White adds\nthem up: OFF wins in small areas,\nON in large ones.\n\n"
            "Caveat: white noise 20-90 min, colour\nnoise 133-230 min (different state).")
     a.text(0, 1.05, txt, va="top", fontsize=10)
 

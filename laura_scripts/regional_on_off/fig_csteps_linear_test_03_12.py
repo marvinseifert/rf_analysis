@@ -7,10 +7,14 @@ filter + threshold, the response to a full-field increment (+ running sum over d
 A threshold only shrinks the weaker response, so an ON response clearly above the prediction, or at another time, needs a
 separate ON input. Same STA groups as the scf test (ON lobe after / before the OFF, no ON lobe; centre 0-48 um).
 
-csteps: a step every 2 s, alternating increment / decrement around grey (100, -100, 90, -90 ... %), 3 repeats of 40 s.
-  Unlike the scf this starts from grey, like the noise. Used: increments 90/80/70/60 % (steps 2, 4, 6, 8) and decrements
-  -90/-80/-70/-60 % (steps 3, 5, 7, 9) -> 12 trials each; the first step (from the stimulus start) is left out.
-  Response = mean change 30-400 ms after the step minus the 0.5 s before; early 30-100 ms, late 150-350 ms; responsive =
+csteps: a level every 2 s, alternating above / below grey (100, -100, 90, -90 ... %), 3 repeats of 40 s. Each level
+  follows the previous one directly (no grey in between; Laura 14 Dec), so the change at each step is a swing:
+  "increments" 90/80/70/60 % (steps 2, 4, 6, 8) come from -100/-90/-80/-70 % (swings +190/+170/+150/+130 %),
+  "decrements" -90/-80/-70/-60 % (steps 3, 5, 7, 9) come from +90/+80/+70/+60 % (swings -180/-160/-140/-120 %)
+  -> 12 trials each; the first step (from the stimulus start) is left out. Like the scf (steps from dark), each light
+  increase comes from a dark-ish level, not from grey. The linear prediction (unit step) is unchanged in shape and sign
+  by the step size, so the ON/OFF tests hold; only absolute sizes would scale.
+  Response = mean change 30-400 ms after the step minus the 0.5 s before (= during the previous level, not grey); early 30-100 ms, late 150-350 ms; responsive =
   mean / SE over the 3 repeats > 4.3 (t crit, 2 df).
   Blocks: 95 min (stim 8, ~5 min after the white noise: closest, but OFF is reduced then) and 0 min (stim 1) as a check.
 Output: Box .../colour_vs_white_03_12/csteps_linear_test_03_12.png + .csv
@@ -91,7 +95,7 @@ def main():
     rr = radius()
     fig = plt.figure(figsize=(16, 10.5))
     fig.suptitle("03/12/2026 white: is the ON in OFF-centre RFs part of one linear filter?  White-noise STA -> predicted "
-                 "csteps response (grey +/-60-90 %) vs the measured csteps", x=0.03, ha="left")
+                 "csteps response (steps to +/-60-90 %, straight from the previous level) vs the measured csteps", x=0.03, ha="left")
     allD = []
     for k, (stim, lab) in enumerate(BLOCKS.items()):
         P, tt = csteps_psths(stim)
