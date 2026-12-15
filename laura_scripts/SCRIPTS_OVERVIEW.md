@@ -99,6 +99,8 @@ Results: the 6px checker (11.7 µm at 1.9476 µm/px) has ~2 % stimulus power at 
 | `stc_minus_random.py` | Spike-triggered covariance minus control covariance (cancels the shuffle correlation); `--control shifted`, `--crop-um`. Chance from two control sets. |
 | `split_half_blobs.py` | RF map from two halves of the spikes (recording halves, and independent noise-sequence halves) and whether the blobs come back; shifted spike train as chance. |
 | `rf_resolution_test.py` | Fourier ring correlation of two independent half-maps: the finest detail size that is reliable. |
+| `snippets_cell58_03_12.py` | (15 Dec) 03/12 4px shuffle vs no-shuffle (stim 20-23): 60 x 60 px snippets around cell 58 + time-shifted control snippets, into each stimulus folder's cell_58/. |
+| `snmf_cell58_shuffle_vs_no_shuffle.py` | (15 Dec) sNMF on those snippets, real vs shifted spikes; empty modules dropped (Moran's I = 1 artefact). Result: no subunits; shuffle gives smooth modules even for shifted spikes. |
 | `plot_bar_stimulus_design.py` | Design sketch (no data): random-bar stimuli (single bar, few bars, 1D flickering bars across / along the cone rows) on a schematic mosaic. |
 
 ### `chromatic_RFs/`: RFs of interleaved colour noise
@@ -154,6 +156,15 @@ scripts are in `legacy/regional_on_off_superseded_2026_12_09/` (README there).
 | `fig_surround_late_on_03_12.py` | (14 Dec) STA surround ON strength vs late (150-350 ms) step response after light increases AND decreases (white csteps 95 min, scf 230 min per LED), strongest vs weakest third PSTHs. -> surround_vs_late_on_03_12.png + .csv |
 | `far_rings_03_12.py` | (14 Dec) ring STAs out to 1000 um from the full white kernels, post-spike vs early baseline; shows the non-causal STA offset. Cache exploration_cache/far_rings_white.npz. -> far_rings_03_12.png + .csv |
 | `fig_on_off_split_03_12.py` | (14 Dec) each RF's radius x time map split into OFF part + ON part (profile x time course; ON time course fixed to the 160-320 um ring): is the ON a ring or a diffuse field covering the centre? -> on_off_split_03_12.png + .csv |
+| `table_rf_features_03_12.py` | (14 Dec) table of RF peak time, location and size per polarity, white + each colour (post-spike baseline removed); ON lobes split before / after the OFF. -> rf_features_03_12 csv |
+| `fig_surround_late_on_03_12.py` | (15 Dec) now also `start`: the same strongest / weakest surround-third test with csteps / scf at 0 min (late ON NOT related to surround at 0 min). -> surround_vs_late_on_03_12_0min.png |
+| `fig_ring_structure_13_08.py` | (15 Dec) 03/12-style white ring figures (OFF / ON peak maps, radius x time, ring courses) for 13/08 blue-cone ablation P00 / P02, QI > 20, + overview pages. `SOURCES` also reads 14/08, 15/01 (12px, 5 um px resampled), 22/07 P01, 22/10 (1024 x 800). `build <key>` fills a ring cache per recording. -> Box cone_ablation_exploration/blue_cone_ablation/13_08_2026_white_ring_structure/ |
+| `fig_rf_structure_blue_ablation_13_08.py` | (15 Dec) RF structure of 3 wild types (03/12, 15/01, 22/07) vs 13/08 P00 / P02 and 22/10 red-cone KO: centre / surround courses, radial profile, ON-centre share, early ON lobe, fast ON rebound, surround, OFF timing. -> rf_structure_ablation_ko_vs_wt.png + .csv (used by the scripts below) |
+| `fig_fast_on_rebound_sta_13_08.py` | (15 Dec) the fast ON rebound in the STA: mean centre course, per-cell heat maps sorted by rebound, largest / median / 25th pct examples per recording. -> fast_on_rebound_sta_examples.png |
+| `fig_rebound_vs_flash_13_08.py` | (15 Dec) first csteps + first scf per recording: population step / flash responses, rebound vs no-rebound cells, scf ON per LED. -> rebound_vs_flash_responses.png + .csv |
+| `fig_csteps_scf_blocks.py` | (15 Dec) csteps every step size + scf every LED, one column per block, per recording (`03_12 14_08 13_08_P00 13_08_P02 22_04_ND 22_07 15_01`). -> csteps_scf_blocks_<rec>[_all_cells].png |
+| `fig_second_on_peak_decay.py` | (15 Dec) the second (slow, ~200-300 ms) ON peak repeat by repeat over the whole recording, 03/12 + 22/07, vs the fast ON. -> second_on_peak_decay.png + .csv |
+| `survey_second_on_peak.py` | (15 Dec) every csteps / scf presentation of every recording: is there a second ON peak? (YES / weak / no / no ON). -> Box rf_analysis/regional_on_off/second_on_peak_survey/ (survey_csteps.png, survey_scf.png, csv) |
 | (legacy) `fig_rectified_off_prediction_03_12.py` | (14 Dec) BLOCKED, moved to `legacy/regional_on_off_blocked_2026_12_14/` (README: STA offset).  |
 | `fig_opponent_cells_pipeline_maps_03_12.py` | (10 Dec) opponent cells with pipeline cm maps (2 um), outline overlay, RGB \|cm\|, sta_single_pixel, scf / csteps 230 min. |
 | `chromatic_offsets.py` | (10 Dec) colour RF centre offsets per recording (`--recording 03_12_2026 / 15_10_2026 / 22_10_2026`, `--ref 500 / white`); colour vs white positions compared in each canvas' um coordinates (canvases differ in size). |
@@ -163,6 +174,10 @@ scripts are in `legacy/regional_on_off_superseded_2026_12_09/` (README there).
 Also in `03_12_2026p0_exploration/F_white_vs_colour_prediction/` (10 Dec): `fig_F21_chirp_tuning.py` (chirp ON / OFF tuning, 3
 presentations), `fig_F22_scf_sensitivity_adjusted.py` (scf tuning + PSTHs corrected by the csteps contrast sensitivity),
 `fig_F23_phase_gradient_vs_dsi_osi.py` (moving-bar DSI / OSI for 03/12 + phase gradient read from the phase_analysis plots).
+
+Also in `03_12_2026p0_exploration/` (15 Dec): `E_practical/build_15..17` + `fig_E2..E7` (RF quality vs minutes of 32px white /
+colour noise, per cell, across recordings, unique vs repeated frames) and `H_4px_shuffle_vs_no_shuffle/build_18_4px_shuffle_vs_no_shuffle.py`
+(did 4px no-shuffle noise give RFs? cell 58 only).
 
 ### Other folders added 2-9 Dec 2026
 - `recording_02_12_2026/`: headless overview / STA runs for the 02/12 recording.

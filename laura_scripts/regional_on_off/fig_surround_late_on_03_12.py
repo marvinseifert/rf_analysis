@@ -27,11 +27,19 @@ from scipy import stats  # noqa: E402
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import fig_ring_structure_03_12 as F  # noqa: E402
 from fig_csteps_linear_test_03_12 import csteps_psths  # noqa: E402
+import fig_scf_linear_test_03_12 as SCFT  # noqa: E402
 from fig_scf_linear_test_03_12 import scf_psths  # noqa: E402
 
+# block choice (15 Dec, Laura: also at the START of the recording): python fig_surround_late_on_03_12.py [start]
+START = len(sys.argv) > 1 and sys.argv[1] == "start"
+CST_STIM, SCF_STIM = (1, 0) if START else (8, 16)
+CST_LAB, SCF_LAB = ("0 min\n(start, before any noise)", "0 min") if START else ("95 min\n(after white noise)", "230 min")
+SUFFIX = "_0min" if START else ""
+SCFT.SCF_STIM = SCF_STIM                          # scf_psths reads its module's SCF_STIM
+
 OUT = F.OUT.parent
-PANELS = [("white", "white csteps, 95 min\n(after white noise)"), ("365", "365 UV scf, 230 min"),
-          ("420", "420 blue scf, 230 min"), ("500", "500 green scf, 230 min"), ("610", "610 red scf, 230 min")]
+PANELS = [("white", f"white csteps, {CST_LAB}"), ("365", f"365 UV scf, {SCF_LAB}"),
+          ("420", f"420 blue scf, {SCF_LAB}"), ("500", f"500 green scf, {SCF_LAB}"), ("610", f"610 red scf, {SCF_LAB}")]
 LATE = (0.15, 0.35)
 
 
@@ -52,7 +60,7 @@ def main():
     T["edge"] = [edge.get(f"{c}_{ch}", True) for c, ch in zip(T.cell, T.ch)]
     T = T[(T.centre == "OFF") & ~T.edge]
 
-    Pc, tc = csteps_psths(8)                     # {cell: [(inc_psth, reps), (dec_psth, reps)]}
+    Pc, tc = csteps_psths(CST_STIM)                    # {cell: [(inc_psth, reps), (dec_psth, reps)]}
     Ps, ts = scf_psths()                         # {cell: {led: ([on_psth, off_psth], [on_reps, off_reps])}}
 
     def trace_and_late(cell, ch):
@@ -67,8 +75,11 @@ def main():
         return ts, h[0], ch_rep[0][2].mean(), h[1], ch_rep[1][2].mean()
 
     fig, ax = plt.subplots(3, 5, figsize=(21, 14), gridspec_kw=dict(hspace=0.5, wspace=0.3))
-    fig.suptitle("03/12/2026: cells with a stronger slow ON SURROUND in the STA fire LATE (150-350 ms) after a light "
-                 "increase, and stop early / dip below baseline after a light decrease", fontsize=14, x=0.04, ha="left")
+    title = ("03/12/2026, START of the recording (csteps / scf at 0 min): does the STA slow ON SURROUND predict a LATE "
+             "(150-350 ms) response to light steps?" if START else
+             "03/12/2026: cells with a stronger slow ON SURROUND in the STA fire LATE (150-350 ms) after a light "
+             "increase, and stop early / dip below baseline after a light decrease")
+    fig.suptitle(title, fontsize=14, x=0.04, ha="left")
     rows = []
     for j, (ch, title) in enumerate(PANELS):
         x = T[T.ch == ch]
@@ -123,10 +134,11 @@ def main():
     fig.text(0.04, 0.01, "OFF-centre RFs, cells with > 5 % of the 240 um disk off the stimulus left out. Surround ON = "
              "largest ON value of the 112-240 um ring STA (-300..-30 ms) relative to the centre's main lobe. Top row: "
              "dotted lines = thirds.\nGrey band = late window 150-350 ms. Rows 2 and 3 share the y scale per column. The ~35 ms burst is in both groups. "
-             "White STA 20-90 min with csteps at 95 min; colour STA 133-230 min with scf at 230 min.", fontsize=9)
-    pd.DataFrame(rows).to_csv(OUT / "surround_vs_late_on_03_12.csv", index=False)
-    fig.savefig(OUT / "surround_vs_late_on_03_12.png", dpi=110, bbox_inches="tight")
-    print("saved", OUT / "surround_vs_late_on_03_12.png")
+             + 
+             (f"White STA 20-90 min with csteps at {CST_LAB.split(chr(10))[0]}; colour STA 133-230 min with scf at {SCF_LAB}."), fontsize=9)
+    pd.DataFrame(rows).to_csv(OUT / f"surround_vs_late_on_03_12{SUFFIX}.csv", index=False)
+    fig.savefig(OUT / f"surround_vs_late_on_03_12{SUFFIX}.png", dpi=110, bbox_inches="tight")
+    print("saved", OUT / f"surround_vs_late_on_03_12{SUFFIX}.png")
 
 
 if __name__ == "__main__":
